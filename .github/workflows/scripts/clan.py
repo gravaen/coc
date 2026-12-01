@@ -270,11 +270,13 @@ def cwl_war(tag):
     """Pendant la Ligue de clans, /currentwar ne dit rien : la guerre du jour se trouve dans le groupe de ligue."""
     q = urllib.parse.quote(tag)
     g = get_or_none(API + f"/clans/{q}/currentwar/leaguegroup")
-    if not g or g.get("state") not in ("preparation", "inWar", "warEnded"):
+    if not g or g.get("state") not in ("preparation", "inWar", "ended"):
         return None, None
     rounds = g.get("rounds") or []
     found = []
-    for i in range(len(rounds) - 1, max(-1, len(rounds) - 3), -1):  # les deux dernières manches : préparation et bataille
+    # les 7 manches existent dès le début, celles à venir n'ont que des « #0 » : on prend les deux dernières déjà tirées
+    real = [i for i, r in enumerate(rounds) if any(wt and wt != "#0" for wt in r.get("warTags") or [])]
+    for i in reversed(real[-2:]):   # préparation de la manche suivante et bataille du jour
         for wt in rounds[i].get("warTags") or []:
             if not wt or wt == "#0":
                 continue

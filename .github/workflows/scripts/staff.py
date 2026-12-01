@@ -21,14 +21,14 @@ import sys
 import urllib.parse
 import urllib.request
 
-CLANS = (("Clan principal", "#2C0CVRCPV"), ("Clan secondaire", "#2J0UPJVQJ"))
+CLANS = (("Clan principal", "#2C0CVRCPV"), ("Clan secondaire", "#2J0UPJVQJ"), ("Troisième clan", "#2C09JVY2J"))
 API = os.environ.get("COC_API_BASE", "https://cocproxy.royaleapi.dev/v1")
 PAGES = os.environ.get("PAGES_URL", "https://gravaen.pages.dev/")
 HOOK = os.environ.get("DISCORD_STAFF_WEBHOOK", "").strip()
 # salon général : bilans de guerre et meilleurs joueurs (à défaut, salon staff)
 GEN = os.environ.get("DISCORD_GENERAL_WEBHOOK", "").strip() or HOOK
 NOW = datetime.datetime.now(datetime.timezone.utc)
-NOM = {"#2C0CVRCPV": "Gravaen 1", "#2J0UPJVQJ": "Gravaen 2"}
+NOM = {"#2C0CVRCPV": "Gravaen 1", "#2J0UPJVQJ": "Gravaen 2", "#2C09JVY2J": "Gravaen 3"}
 DIAG = {}   # scores diagnostic des membres, par tag de clan (rempli par track)
 ROLE = {"member": "Membre", "admin": "Aîné", "coLeader": "Adjoint", "leader": "Chef"}
 
@@ -39,9 +39,17 @@ def api(path):
         return json.load(r)
 
 
+_CWL = {}   # guerres de Ligue de clans déjà lues pendant ce passage (bilans et rappels lisent les mêmes)
+
+
 def api_or_none(path):
+    if path.startswith("/clanwarleagues/wars/") and path in _CWL:
+        return _CWL[path]
     try:
-        return api(path)
+        r = api(path)
+        if path.startswith("/clanwarleagues/wars/"):
+            _CWL[path] = r
+        return r
     except Exception as e:
         print(f"  {path} : {e}", file=sys.stderr)
         return None
@@ -391,7 +399,7 @@ def action(a, tag):
         return ("✅ **Garder** : profil au niveau du principal", 0x2F8F55) if r == "Clan principal" else \
                ("↘️ **Déplacer vers Gravaen 2** : pas encore le niveau du principal", 0xE08A1E)
     return ("↗️ **Proposer pour Gravaen 1** : profil au niveau du principal", 0x2F8F55) if r == "Clan principal" else \
-           ("✅ **Garder** : bien placé dans Gravaen 2", 0x2F8F55)
+           (f"✅ **Garder** : bien placé dans {NOM.get(tag, 'son clan')}", 0x2F8F55)
 
 
 def join_message(tag, clan_tag, p):
@@ -541,7 +549,8 @@ def best_of_season():
         c = x.get("c")
         if c and (c not in best or (x.get("score") or 0) > (best[c][1] or 0)):
             best[c] = (tag, x.get("score") or 0)
-    return {("Clan principal" if c == "main" else "Clan secondaire"): t for c, (t, _) in best.items()}
+    LBL = {"main": "Clan principal", "second": "Clan secondaire", "third": "Troisième clan"}
+    return {LBL[c]: t for c, (t, _) in best.items() if c in LBL}
 
 
 def activity_report(state, test=False):
@@ -552,7 +561,7 @@ def activity_report(state, test=False):
     since = datetime.datetime.fromisoformat(state["tracking"])
     days = max(1, min(7, round((NOW - since).total_seconds() / 86400)))
     best = best_of_season()
-    num = {"Clan principal": "Clan 1", "Clan secondaire": "Clan 2"}
+    num = {"Clan principal": "Clan 1", "Clan secondaire": "Clan 2", "Troisième clan": "Clan 3"}
     out = []
     for label, tag_clan in CLANS:
         rs = []
@@ -705,7 +714,7 @@ def main():
         try:
             req = urllib.request.Request(src + "/data/clan.json", headers={"User-Agent": UA})
             site = json.load(urllib.request.urlopen(req, timeout=20))
-            for key, (label, tag) in zip(("main", "second"), CLANS):
+            for key, (label, tag) in zip(("main", "second", "third"), CLANS):
                 w = ((site.get("clans") or {}).get(key) or {}).get("war") or {}
                 if w.get("state") == "inWar" and w.get("mine") and w.get("end") and w.get("start"):
                     war = from_site(w, tag)
@@ -755,7 +764,8 @@ def main():
         with open("data/diag.json", "w", encoding="utf-8") as f:
             json.dump({"updated": NOW.isoformat(timespec="seconds"), "joined30": recent,
                        "main": sorted(DIAG.get(CLANS[0][1], []), reverse=True),
-                       "second": sorted(DIAG.get(CLANS[1][1], []), reverse=True)}, f)
+                       "second": sorted(DIAG.get(CLANS[1][1], []), reverse=True),
+                       "third": sorted(DIAG.get(CLANS[2][1], []), reverse=True)}, f)
     except Exception as e:
         print(f"  diag.json non écrit : {e}", file=sys.stderr)
     if HOOK:
