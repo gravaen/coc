@@ -472,8 +472,10 @@ def track(state):
     hour = NOW.strftime("%Y-%m-%dT%H")
     limit = (NOW - datetime.timedelta(days=8)).strftime("%Y-%m-%dT%H")
     members = {}
+    tracked = set(state.get("clans") or [CLANS[0][1], CLANS[1][1]])   # clans déjà suivis au passage précédent
     for label, tag in CLANS:
         c = api_or_none(f"/clans/{q(tag)}") or {}
+        fresh = tag not in tracked   # clan tout juste ajouté : ses membres actuels ne sont pas des arrivées
         for m in c.get("memberList") or []:
             p = api_or_none(f"/players/{q(m['tag'])}")
             if not p:
@@ -483,7 +485,7 @@ def track(state):
                 DIAG.setdefault(tag, []).append(analyse(p)["total"])
             except Exception:
                 pass
-            if m["tag"] not in before:
+            if m["tag"] not in before and not fresh:
                 newbies.append((m["tag"], tag, p))
             s = seen.setdefault(m["tag"], {"since": NOW.isoformat(timespec="seconds"), "h": []})
             season = NOW.strftime("%Y-%m-01") if NOW.day > 1 or NOW.hour >= 5 else (NOW - datetime.timedelta(days=1)).strftime("%Y-%m-01")
@@ -503,6 +505,7 @@ def track(state):
             s.update(n=m.get("name"), r=m.get("role"), c=label, th=m.get("townHallLevel"), don=p.get("donations", 0))
             members[m["tag"]] = s
     state["seen"] = members  # les partis sortent du suivi
+    state["clans"] = [t for _, t in CLANS]
     state.setdefault("tracking", NOW.isoformat(timespec="seconds"))
 
     # Arrivées : seul un joueur jamais vu dans Gravaen 1 ni Gravaen 2 est signalé.
@@ -756,6 +759,12 @@ def main():
                 print(f"  rappel {wid} non posté : {e}", file=sys.stderr)
     state["reminders"] = rem[-60:]
 
+    # nettoyage unique : à l'ajout de Gravaen 3 (1er décembre, vers 22 h UTC), ses membres ont été comptés comme arrivées
+    if not state.get("fix_g3"):
+        g3 = {m["tag"] for m in (api_or_none(f"/clans/{q(CLANS[2][1])}") or {}).get("memberList") or []}
+        if g3:
+            state["joins"] = [j for j in state.get("joins") or [] if not (j.get("t") in g3 and str(j.get("d", "")).startswith("2026-12-01T22:0"))]
+            state["fix_g3"] = 1
     joins = track(state)
     # pour le site : scores des membres (comparaison « top X % ») et arrivées des 30 derniers jours
     try:
