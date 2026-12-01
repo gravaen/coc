@@ -1823,7 +1823,8 @@ secs.forEach(x=>io.observe(x));
   var all=function(x,v){document.querySelectorAll('[data-c="'+k+'-'+x+'"]').forEach(function(n){n.textContent=v})};
   if(c.th>1)all('th',c.th+'+');
   if(typeof c.league==='string'){var lg=palier(c.league);if(lg){all('lg',lg);all('lgt',lg==='Aucune'?' sans ligue minimum':' et ligue '+lg)}}
-  if(typeof c.members==='number'&&e('mem')){var lib=Math.max(0,50-c.members);e('mem').textContent=lib?String(lib):'Complet';e('memrow').hidden=false}
+  if(typeof c.members==='number'&&e('mem')){var lib=Math.max(0,50-c.members);  /* peu de places : le chiffre crée la rareté ; beaucoup : « Ouvert », pour ne pas faire vide */
+   e('mem').textContent=!lib?'Complet':lib<=10?String(lib):'Ouvert';var dt_=e('memrow').querySelector('dt');if(dt_)dt_.textContent=lib&&lib<=10?'Places libres':'Recrutement';e('memrow').hidden=false}
   var WF={always:'Toujours',moreThanOncePerWeek:'Plus d’une fois par semaine',oncePerWeek:'Une fois par semaine',lessThanOncePerWeek:'Moins d’une fois par semaine',never:'Jamais'};
   if(WF[c.wf]&&e('wf'))e('wf').textContent=WF[c.wf];
   /* bilan de guerre du clan à la place de « Guerre : Toujours » : 39 V · 9 D · 10 É */
