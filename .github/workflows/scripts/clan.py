@@ -217,6 +217,13 @@ try:
     data["clans"]["third"]["name"] = clan3.get("name")
 except Exception as e:
     print(f"  troisième clan non récupéré : {e}", file=sys.stderr)
+# copie locale du blason de chaque clan : affichée par le site sans dépendre des serveurs de Supercell
+for k_ in ("main", "second", "third"):
+    u_ = (data["clans"].get(k_) or {}).get("badge")
+    if u_:
+        p_ = icon(f"blason-{k_}-" + u_.rstrip("/").split("/")[-1].split(".")[0][:12], u_, raw=True)
+        if p_:
+            data["clans"][k_]["badgeLocal"] = p_
 # total des joueurs des trois clans (affiché sur le site)
 data["membersAll"] = sum((x or {}).get("members") or 0 for x in (clan, clan2, clan3))
 

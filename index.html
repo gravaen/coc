@@ -1542,6 +1542,34 @@ section.s#staff>.wrap{min-width:0}
 @media (max-width:760px){
  .clans[data-show="main"] .clan:nth-child(3),.clans[data-show="second"] .clan:nth-child(3),.clans[data-show="third"] .clan:nth-child(1),.clans[data-show="third"] .clan:nth-child(2){visibility:hidden;pointer-events:none}
  .clans[data-show]>.clan:nth-child(3){grid-area:1/1}}
+/* téléphone : les trois onglets de clan centrés et répartis sur toute la largeur (plus de débordement à 360 px),
+   carte de clan plus compacte pour voir les 10 joueurs sans défiler en arrivant sur « Nos clans » */
+@media (max-width:760px){
+ .ctabs{display:flex!important;width:100%!important;max-width:420px;margin:0 auto 8px!important;justify-content:center}
+ .ctabs .ps-b{flex:1 1 0!important;min-width:0!important;padding:5px 4px!important;text-align:center;justify-content:center;white-space:nowrap;font-size:14.5px}
+ #clans .clan .in{gap:8px!important;padding:10px 14px 12px!important}
+ #clans .clan .facts{gap:4px 14px!important}
+ #clans .clan .facts dd{font-size:15px!important}
+ #clans .crk-l li{padding:4px 0!important}
+ #clans .clan .crk:not([hidden]){margin-top:4px!important}
+}
+@media (max-width:760px){
+ #clans{min-height:0!important;justify-content:flex-start!important;padding-top:10px!important}
+ #clans .head{margin-bottom:6px!important}
+ #clans .head .eyeb{font-size:26px!important}
+ #clans .clan-name{font-size:22px!important}
+ #clans .clan .facts{grid-template-columns:auto auto!important;justify-content:space-between!important;gap:4px 10px!important;padding-top:8px!important}
+ #clans .clan .facts>div{display:flex;align-items:baseline;gap:6px;min-width:0}
+ #clans .clan .facts>div[hidden]{display:none}
+ #clans .clan .facts dd{font-size:13.5px!important}
+ #clans .clan .facts dt{font-size:10.5px!important;white-space:nowrap}
+ #clans .clan .facts dd{font-size:14px!important;white-space:nowrap}
+ #clans .clan .pill{margin:0!important;padding-top:6px!important;padding-bottom:6px!important}
+ #clans .crk-l li{padding:3px 0!important;min-height:0!important}
+ #clans .crk-n{font-size:13.5px!important}
+}
+@media (max-width:400px){#clans .clan .facts dd{font-size:13px!important}#clans .clan .facts dt{font-size:10px!important}#clans .clan .facts>div{gap:4px}#clans .clan .in{padding-left:12px!important;padding-right:12px!important}}
+@media (max-width:400px){#clans .mq{display:none}}
 </style>
 </head>
 <body>
@@ -1585,9 +1613,9 @@ section.s#staff>.wrap{min-width:0}
   <div class="head"><h2 class="eyeb"><i>—</i>Nos clans</h2></div>
   <div class="pseg ctabs" role="tablist" aria-label="Choisir le clan"><span class="ps-ind" aria-hidden="true"></span><button type="button" role="tab" class="ps-b" aria-selected="true" data-v="main">Gravaen 1</button><button type="button" role="tab" class="ps-b" aria-selected="false" data-v="second">Gravaen 2</button><button type="button" role="tab" class="ps-b" aria-selected="false" data-v="third">Gravaen 3</button></div>
   <div class="clans" data-show="main">
-   <article class="clan"><div class="top" style="background:var(--yellow)"></div><div class="in"><img decoding="async" class="cbadge" data-badge="main" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="72" height="72" alt="Blason du clan principal" hidden><h3 class="clan-name">Gravaen 1</h3><div class="tagrow"><button class="tagid copytag" type="button" data-copy="#2C0CVRCPV" aria-label="Copier le tag #2C0CVRCPV"><span class="tt">#2C0CVRCPV</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><span class="cwl-chip" data-c="main-cwl" hidden></span></div><dl class="facts"><div><dt>HDV requis</dt><dd data-c="main-th">16+</dd></div><div><dt>Ligue requise</dt><dd data-c="main-lg">P.E.K.K.A 22+</dd></div><div><dt data-c="main-wfl">Guerre</dt><dd data-c="main-wf">Toujours</dd></div><div data-c="main-memrow"><dt>Places libres</dt><dd data-c="main-mem">6</dd></div></dl><span class="pill" role="status" data-w="main" hidden></span><div class="crk" data-crk="main" hidden><ol class="crk-l" aria-label="Meilleurs joueurs en classé"></ol></div></div></article>
-   <article class="clan"><div class="top" style="background:var(--ink)"></div><div class="in"><img decoding="async" class="cbadge" data-badge="second" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="72" height="72" alt="Blason du clan secondaire" hidden><h3 class="clan-name">Gravaen 2</h3><div class="tagrow"><button class="tagid copytag" type="button" data-copy="#2J0UPJVQJ" aria-label="Copier le tag #2J0UPJVQJ"><span class="tt">#2J0UPJVQJ</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><span class="cwl-chip" data-c="second-cwl" hidden></span></div><dl class="facts"><div><dt>HDV requis</dt><dd data-c="second-th">7+</dd></div><div><dt>Ligue requise</dt><dd data-c="second-lg">Aucune</dd></div><div><dt data-c="second-wfl">Guerre</dt><dd data-c="second-wf">Toujours</dd></div><div hidden data-c="second-memrow"><dt>Places libres</dt><dd data-c="second-mem"></dd></div></dl><span class="pill" role="status" data-w="second" hidden></span><div class="crk" data-crk="second" hidden><ol class="crk-l" aria-label="Meilleurs joueurs en classé"></ol></div></div></article>
-   <article class="clan"><div class="top" style="background:#A7A292"></div><div class="in"><img decoding="async" class="cbadge" data-badge="third" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="72" height="72" alt="Blason du troisième clan" hidden><h3 class="clan-name" data-c="third-name">Gravaen 3</h3><div class="tagrow"><button class="tagid copytag" type="button" data-copy="#2C09JVY2J" aria-label="Copier le tag #2C09JVY2J"><span class="tt">#2C09JVY2J</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><span class="cwl-chip" data-c="third-cwl" hidden></span></div><dl class="facts"><div><dt>HDV requis</dt><dd data-c="third-th">7+</dd></div><div><dt>Ligue requise</dt><dd data-c="third-lg">Aucune</dd></div><div><dt data-c="third-wfl">Guerre</dt><dd data-c="third-wf">Toujours</dd></div><div hidden data-c="third-memrow"><dt>Places libres</dt><dd data-c="third-mem"></dd></div></dl><span class="pill" role="status" data-w="third" hidden></span><div class="crk" data-crk="third" hidden><ol class="crk-l" aria-label="Meilleurs joueurs en classé"></ol></div></div></article>
+   <article class="clan"><div class="top" style="background:var(--yellow)"></div><div class="in"><img decoding="async" class="cbadge" data-badge="main" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="72" height="72" alt="Blason du clan principal" hidden><h3 class="clan-name">Gravaen 1</h3><div class="tagrow"><button class="tagid copytag" type="button" data-copy="#2C0CVRCPV" aria-label="Copier le tag #2C0CVRCPV"><span class="tt">#2C0CVRCPV</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><span class="cwl-chip" data-c="main-cwl" hidden></span></div><dl class="facts"><div><dt>HDV<span class="mq"> requis</span></dt><dd data-c="main-th">16+</dd></div><div><dt>Ligue<span class="mq"> requise</span></dt><dd data-c="main-lg">P.E.K.K.A 22+</dd></div><div><dt data-c="main-wfl">Guerre</dt><dd data-c="main-wf">Toujours</dd></div><div data-c="main-memrow"><dt>Places libres</dt><dd data-c="main-mem">6</dd></div></dl><span class="pill" role="status" data-w="main" hidden></span><div class="crk" data-crk="main" hidden><ol class="crk-l" aria-label="Meilleurs joueurs en classé"></ol></div></div></article>
+   <article class="clan"><div class="top" style="background:var(--ink)"></div><div class="in"><img decoding="async" class="cbadge" data-badge="second" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="72" height="72" alt="Blason du clan secondaire" hidden><h3 class="clan-name">Gravaen 2</h3><div class="tagrow"><button class="tagid copytag" type="button" data-copy="#2J0UPJVQJ" aria-label="Copier le tag #2J0UPJVQJ"><span class="tt">#2J0UPJVQJ</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><span class="cwl-chip" data-c="second-cwl" hidden></span></div><dl class="facts"><div><dt>HDV<span class="mq"> requis</span></dt><dd data-c="second-th">7+</dd></div><div><dt>Ligue<span class="mq"> requise</span></dt><dd data-c="second-lg">Aucune</dd></div><div><dt data-c="second-wfl">Guerre</dt><dd data-c="second-wf">Toujours</dd></div><div hidden data-c="second-memrow"><dt>Places libres</dt><dd data-c="second-mem"></dd></div></dl><span class="pill" role="status" data-w="second" hidden></span><div class="crk" data-crk="second" hidden><ol class="crk-l" aria-label="Meilleurs joueurs en classé"></ol></div></div></article>
+   <article class="clan"><div class="top" style="background:#A7A292"></div><div class="in"><img decoding="async" class="cbadge" data-badge="third" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="72" height="72" alt="Blason du troisième clan" hidden><h3 class="clan-name" data-c="third-name">Gravaen 3</h3><div class="tagrow"><button class="tagid copytag" type="button" data-copy="#2C09JVY2J" aria-label="Copier le tag #2C09JVY2J"><span class="tt">#2C09JVY2J</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><span class="cwl-chip" data-c="third-cwl" hidden></span></div><dl class="facts"><div><dt>HDV<span class="mq"> requis</span></dt><dd data-c="third-th">7+</dd></div><div><dt>Ligue<span class="mq"> requise</span></dt><dd data-c="third-lg">Aucune</dd></div><div><dt data-c="third-wfl">Guerre</dt><dd data-c="third-wf">Toujours</dd></div><div hidden data-c="third-memrow"><dt>Places libres</dt><dd data-c="third-mem"></dd></div></dl><span class="pill" role="status" data-w="third" hidden></span><div class="crk" data-crk="third" hidden><ol class="crk-l" aria-label="Meilleurs joueurs en classé"></ol></div></div></article>
   </div>
  </div>
 </section>
@@ -1819,8 +1847,8 @@ secs.forEach(x=>io.observe(x));
   if(typeof d.warWins==='number'&&typeof d.warLosses==='number'&&d.warWins+d.warLosses>0)put('ratio','Ratio V/D : '+Math.round(d.warWins/(d.warWins+d.warLosses)*100)+'\u00a0%');
   card('main',(d.clans||{}).main);card('second',(d.clans||{}).second);card('third',(d.clans||{}).third);
   (function(){var hb=document.querySelector('.hero-badge'),src=((d.clans||{}).main||{}).badge||ic.badge||d.badgeUrl;if(hb&&src&&!(hb.complete&&hb.naturalWidth)){var im=new Image();im.onload=function(){hb.src=src;hb.style.visibility=''};im.src=src}})();
-  ['main','second','third'].forEach(function(k){var im=document.querySelector('.cbadge[data-badge="'+k+'"]'),c=(d.clans||{})[k]||{},src=c.badge||(k==='main'?(ic.badge||d.badgeUrl):null);
-   if(im&&src){im.onload=function(){im.hidden=false};im.src=src}});
+  ['main','second','third'].forEach(function(k){var im=document.querySelector('.cbadge[data-badge="'+k+'"]'),c=(d.clans||{})[k]||{},src=c.badgeLocal||c.badge||(k==='main'?(ic.badge||d.badgeUrl):null);
+   if(im&&src){im.onload=function(){im.hidden=false};im.onerror=function(){if(c.badge&&im.src.indexOf(c.badge)<0){im.src=c.badge}};im.src=src}});  /* copie locale d'abord, blason Supercell en secours */
   (function(){var hb=document.querySelector('.brand-b'),src=((d.clans||{}).main||{}).badge||ic.badge||d.badgeUrl;if(hb&&src){hb.onload=function(){hb.hidden=false;hb.parentNode.classList.add('has-b')};hb.src=src}})();
   
   icon('badge',d.badgeUrl||ic.badge,'Blason du clan Gravaen');
@@ -2141,38 +2169,33 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
   var all=Object.keys(d.players||{}).map(function(t){var x=d.players[t];if(x)x._t=t;return x}).filter(function(p){return p&&(p.role==='leader'||p.role==='coLeader')});
   /* une seule carte par personne : les comptes secondaires (« Fred 2 », « Losscho 3.0 », « panaone mini »…) sont regroupés avec le compte principal */
   var who=function(n){var w=String(n||'').toLowerCase().replace(/[^a-z0-9à-ÿ\s.]/g,' ').trim().split(/\s+/);while(w.length>1&&/^(\d+(\.\d+)?|mini|max|alt|bis)$/.test(w[w.length-1]))w.pop();return w.join(' ').replace(/\d+$/,'')||String(n)};
+  var ALT={liam:1,ezio:1};  /* comptes secondaires de membres du staff : pas de carte à eux */
+  all=all.filter(function(p){return !ALT[who(p.n)]});
   var by={};all.forEach(function(p){var k=who(p.n),o=by[k];if(!o||(p.th||0)>(o.th||0)||((p.th||0)===(o.th||0)&&(p.score||0)>(o.score||0)))by[k]=p;if(p.role==='leader')by[k]._chef=1;if(o&&o._chef)by[k]._chef=1});
   var st=Object.values(by).sort(function(a,b){var A=a.role==='leader'||a._chef,B2=b.role==='leader'||b._chef;return (A?0:1)-(B2?0:1)||(b.score||0)-(a.score||0)});
   if(!st.length){box.closest('section').hidden=true;return}
   var used={};st.forEach(function(p){var c=Object.keys(I).filter(function(k){return force(p,k)>0}).sort(function(a,b){return force(p,b)-force(p,a)});
    var main=c.filter(function(k){return !used[k]})[0]||c[0];if(main)used[main]=1;p._c=main?[main].concat(c.filter(function(k){return k!==main}).slice(0,1)):[]});
-  var USED={};
+  var USED={},TRAIT={};
   box.innerHTML=st.map(function(p){var v=p.v||{},pt=p.p||{},rk=p.br||p.r||{};  /* points forts : ceux de la saison des badges */
    var cats=p._c;
    var chef=p.role==='leader'||p._chef,txt;
-   /* un sous-titre court, façon « meilleurs joueurs » du Discord : ses deux points forts en une phrase, jamais de classement, jamais deux fois la même */
-   var PA={cwl:['Ligue de clans appliquée','Belle Ligue de clans','Manches de ligue maîtrisées','Ligue de clans sans fausse note','Grosse régularité en Ligue de clans'],
-    gdc:['Impact constant en guerre','Triples à la chaîne en guerre','Précision chirurgicale en guerre','Guerres jouées sans trembler','Attaques décisives en guerre'],
-    cap:['Raids de capitale efficaces','Pillages XXL en capitale','Apport régulier en capitale','Week-ends de raid rentables','Capitale toujours bien servie'],
-    rk:['Gros push de trophées','Chasse aux trophées sans relâche','Classé poussé chaque semaine','Ambition sans limite en classé','Ladder pris au sérieux'],
-    act:['Présence constante','Activité de tous les jours','Connexion quotidienne','Fidélité au poste','Présence sans faille'],
-    don:['Renforts toujours à l’heure','Dons sans compter','Châteaux toujours remplis','Générosité sans faille','Renforts généreux']};
-   var PB={cwl:['Ligue de clans solide','points précieux en ligue','manches de ligue bien jouées','sang-froid en Ligue de clans'],
-    gdc:['impact constant en guerre','triples réguliers en guerre','précision en guerre','attaques de guerre fiables'],
-    cap:['apport régulier en capitale','raids de capitale rentables','gros pillages en capitale','week-ends de raid assurés'],
-    rk:['bon push de trophées','trophées en hausse','classé pris au sérieux','ambition en classé'],
-    act:['présence constante','activité de tous les jours','connexion quotidienne','fidélité au poste'],
-    don:['renforts toujours prêts','dons généreux','châteaux bien remplis','générosité en renforts']};
-   var PC={cwl:'des points précieux à chaque manche',gdc:'un finisseur fiable',cap:'le moteur des week-ends de raid',rk:'jamais rassasié',act:'le cœur battant du clan',don:'l’âme logistique de Gravaen'};
-   var CH=['Saison monstrueuse','Saison de patron','Une saison XXL'];
-   var low=function(x){return /^Ligue/.test(x)?x:x.charAt(0).toLowerCase()+x.slice(1)};
-   var hs=function(x){var h=0;for(var i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))>>>0;return h};
-   var rs=Object.keys(rk).filter(function(k){return PA[k]}).sort(function(a,b){return rk[a]-rk[b]});
-   var ks=rs.concat(cats.filter(function(k){return rs.indexOf(k)<0&&PA[k]})),k0=ks[0],k1=ks[1],h0=hs(String(p.n));
+   /* sous-titre : ce que ce joueur apporte au clan, en une phrase humaine et sobre ; un trait distinct par carte
+      (au plus deux cartes sur le même point fort), jamais de classement, jamais deux fois la même phrase */
+   var H={cwl:['Le premier nom qu’on inscrit pour la Ligue de clans','Quand une manche de ligue se joue serré, c’est vers lui qu’on se tourne','Sa régularité en Ligue rassure toute l’équipe','En Ligue de clans, il ne laisse jamais une étoile en route'],
+    gdc:['Celui qu’on envoie sur les bases que personne ne veut','Ses triples font basculer les guerres serrées','Toujours là pour finir le travail en guerre','Il montre l’exemple à chaque guerre, attaque après attaque'],
+    cap:['Les week-ends de raid reposent en grande partie sur lui','Grâce à lui, la capitale avance chaque semaine','Il ne rate jamais un raid, et ça se voit','Le pilier discret des week-ends de capitale'],
+    rk:['Il montre jusqu’où un joueur de Gravaen peut monter','Il porte haut les couleurs du clan en classé','Sa soif de trophées tire tout le monde vers le haut','La preuve qu’on peut jouer haut tout en restant fidèle au clan'],
+    don:['Ses renforts permettent à chacun d’attaquer à pleine puissance','Toujours le premier à remplir les châteaux','Le coéquipier sur qui on compte pour les renforts','Personne ne part en guerre les mains vides grâce à lui'],
+    champ:['Le joueur qui porte Gravaen cette saison','Une saison qui donne envie à tout le monde de suivre','Saison monstrueuse : tout le clan profite de son élan'],
+    org:['Il veille sur le clan en coulisses','Garant de l’organisation du clan','L’organisateur discret de Gravaen','Il garde le cap quand ça tangue']};
+   var hs=function(x){var h=0;for(var i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))>>>0;return h},h0=hs(String(p.n));
    var pick=function(L){for(var i=0;i<L.length;i++){var c=L[(h0+i)%L.length];if(!USED[c]){USED[c]=1;return c}}return L[h0%L.length]};
-   if(!k0)txt=pick(['Il veille sur le clan en coulisses','Garant de l’organisation du clan','L’organisateur discret de Gravaen','Il garde le cap quand ça tangue']);
-   else{var a0=pick(PA[k0]),b0=k1?pick(PB[k1]):'';
-    txt=(p.brank!=null?p.brank:p.rank)===1?pick(CH)+'&nbsp;: '+low(a0)+(b0?' et '+b0:''):(b0?a0+' et '+b0:a0+'&nbsp;: '+PC[k0])}
+   var rs=Object.keys(rk).filter(function(k){return H[k]}).sort(function(a,b){return rk[a]-rk[b]});
+   var k0=rs.filter(function(k){return (TRAIT[k]||0)<2})[0]||rs[0];
+   if((p.brank!=null?p.brank:p.rank)===1)txt=pick(H.champ);
+   else if(k0){TRAIT[k0]=(TRAIT[k0]||0)+1;txt=pick(H[k0])}
+   else txt=pick(H.org);
    var href='joueur.html?t='+encodeURIComponent(String(p._t||'').replace('#',''));
    return '<article class="st-card'+(chef?' chef':'')+'" role="listitem"><h3 class="st-name">'+esc(p.n)+'</h3>'+'<p class="st-grade">'+(chef?'Chef':'Chef adjoint')+'</p>'+(function(){var b=badges(p);return b.length?'<ul class="st-bl">'+b.map(function(k){return '<li><span class="bdg b-'+k+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+B[k][1]+'"/></svg></span>'+B[k][0]+'</li>'}).join('')+'</ul>':''})()+'<p class="st-txt">'+txt+'</p><a class="st-foot" href="'+href+'"><span>Profil</span><span class="st-ar" aria-hidden="true">→</span></a></article>'}).join('');
   box.tabIndex=0;box.setAttribute('aria-label','Membres du staff, faire défiler pour tout voir');

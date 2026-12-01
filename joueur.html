@@ -1542,6 +1542,34 @@ section.s#staff>.wrap{min-width:0}
 @media (max-width:760px){
  .clans[data-show="main"] .clan:nth-child(3),.clans[data-show="second"] .clan:nth-child(3),.clans[data-show="third"] .clan:nth-child(1),.clans[data-show="third"] .clan:nth-child(2){visibility:hidden;pointer-events:none}
  .clans[data-show]>.clan:nth-child(3){grid-area:1/1}}
+/* téléphone : les trois onglets de clan centrés et répartis sur toute la largeur (plus de débordement à 360 px),
+   carte de clan plus compacte pour voir les 10 joueurs sans défiler en arrivant sur « Nos clans » */
+@media (max-width:760px){
+ .ctabs{display:flex!important;width:100%!important;max-width:420px;margin:0 auto 8px!important;justify-content:center}
+ .ctabs .ps-b{flex:1 1 0!important;min-width:0!important;padding:5px 4px!important;text-align:center;justify-content:center;white-space:nowrap;font-size:14.5px}
+ #clans .clan .in{gap:8px!important;padding:10px 14px 12px!important}
+ #clans .clan .facts{gap:4px 14px!important}
+ #clans .clan .facts dd{font-size:15px!important}
+ #clans .crk-l li{padding:4px 0!important}
+ #clans .clan .crk:not([hidden]){margin-top:4px!important}
+}
+@media (max-width:760px){
+ #clans{min-height:0!important;justify-content:flex-start!important;padding-top:10px!important}
+ #clans .head{margin-bottom:6px!important}
+ #clans .head .eyeb{font-size:26px!important}
+ #clans .clan-name{font-size:22px!important}
+ #clans .clan .facts{grid-template-columns:auto auto!important;justify-content:space-between!important;gap:4px 10px!important;padding-top:8px!important}
+ #clans .clan .facts>div{display:flex;align-items:baseline;gap:6px;min-width:0}
+ #clans .clan .facts>div[hidden]{display:none}
+ #clans .clan .facts dd{font-size:13.5px!important}
+ #clans .clan .facts dt{font-size:10.5px!important;white-space:nowrap}
+ #clans .clan .facts dd{font-size:14px!important;white-space:nowrap}
+ #clans .clan .pill{margin:0!important;padding-top:6px!important;padding-bottom:6px!important}
+ #clans .crk-l li{padding:3px 0!important;min-height:0!important}
+ #clans .crk-n{font-size:13.5px!important}
+}
+@media (max-width:400px){#clans .clan .facts dd{font-size:13px!important}#clans .clan .facts dt{font-size:10px!important}#clans .clan .facts>div{gap:4px}#clans .clan .in{padding-left:12px!important;padding-right:12px!important}}
+@media (max-width:400px){#clans .mq{display:none}}
 /* ===== portrait d'un membre du staff (joueur.html) : mêmes composants que la page d'accueil ===== */
 .pt-back{display:inline-block;margin:0 0 16px;font-weight:600;font-size:15px;color:var(--soft);text-decoration:none}
 .pt-back:hover{color:var(--ink)}
