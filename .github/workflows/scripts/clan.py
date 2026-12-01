@@ -20,6 +20,7 @@ import urllib.request
 
 TAG = "#2C0CVRCPV"  # clan principal
 TAG2 = "#2J0UPJVQJ"  # clan secondaire
+TAG3 = "#2C09JVY2J"  # troisième clan
 API = os.environ.get("COC_API_BASE", "https://cocproxy.royaleapi.dev/v1")
 CK = "https://raw.githubusercontent.com/ClashKingInc/ClashKingAssets/main/assets/leagues/"
 ROMAN = {"I": "1", "II": "2", "III": "3"}
@@ -208,6 +209,16 @@ try:
     data["clans"]["second"]["badge"] = (clan2.get("badgeUrls") or {}).get("large")
 except Exception as e:
     print(f"  clan secondaire non récupéré : {e}", file=sys.stderr)
+clan3 = None
+try:
+    clan3 = get_json(API + "/clans/" + urllib.parse.quote(TAG3))
+    data["clans"]["third"] = conditions(clan3)
+    data["clans"]["third"]["badge"] = (clan3.get("badgeUrls") or {}).get("large")
+    data["clans"]["third"]["name"] = clan3.get("name")
+except Exception as e:
+    print(f"  troisième clan non récupéré : {e}", file=sys.stderr)
+# total des joueurs des trois clans (affiché sur le site)
+data["membersAll"] = sum((x or {}).get("members") or 0 for x in (clan, clan2, clan3))
 
 def side(x):
     x = x or {}
@@ -330,7 +341,7 @@ def war_of(tag):
     return w
 
 
-for key, tag in (("main", TAG), ("second", TAG2)):
+for key, tag in (("main", TAG), ("second", TAG2), ("third", TAG3)):
     if key in data["clans"]:
         w = war_of(tag)
         if w:
@@ -581,7 +592,7 @@ def season_scores():
 
     vals = {k: {} for k in GRID}  # un seul classement pour les deux clans
     tie = {}
-    for key, tag, c in (("main", TAG, clan), ("second", TAG2, clan2)):
+    for key, tag, c in (("main", TAG, clan), ("second", TAG2, clan2), ("third", TAG3, clan3)):
         if not c:
             continue
         # Ligue de clans : étoiles et destruction de chaque guerre, gardées guerre par guerre
@@ -652,7 +663,7 @@ def season_scores():
                     b["agc"] = now_v["agc"] - cp["loot"]
             if t not in ck:
                 try:
-                    ck[t] = ck_warhits(t, start, (TAG, TAG2))
+                    ck[t] = ck_warhits(t, start, (TAG, TAG2, TAG3))
                 except Exception as e:
                     print(f"  ClashKing {t} : {e}", file=sys.stderr)
             k_ = ck.get(t)
@@ -760,7 +771,7 @@ def season_scores():
             if pf_.get("hitsAt") and pf_.get("hits") and (now - datetime.datetime.fromisoformat(pf_["hitsAt"])) < datetime.timedelta(hours=2):
                 fi["hits"], fi["hitsAt"] = pf_["hits"], pf_["hitsAt"]
             else:
-                fi["hits"], fi["hitsAt"] = ck_hits90(t_, (TAG, TAG2)), now.isoformat(timespec="seconds")
+                fi["hits"], fi["hitsAt"] = ck_hits90(t_, (TAG, TAG2, TAG3)), now.isoformat(timespec="seconds")
         except Exception as e:
             print(f"  ClashKing 90 j {t_} : {e}", file=sys.stderr)
             fi["hits"], fi["hitsAt"] = pf_.get("hits") or {"atk": [], "def": []}, pf_.get("hitsAt")

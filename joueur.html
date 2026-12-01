@@ -1532,6 +1532,16 @@ section.s#staff>.wrap{min-width:0}
  .join-dlg .jd-body{padding:10px 14px!important}
  .join-dlg .jr-fiche{margin-top:8px!important}
 }
+/* trois clans : trois colonnes sur grand écran, une seule entre les deux ; onglets à trois positions sur téléphone */
+@media (min-width:1101px){.clans{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .clans .clan .facts{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px 18px!important}
+ .clans .crk-l{grid-template-rows:none!important;grid-auto-flow:row!important;grid-auto-columns:auto!important}
+ .clans .crk-l li:nth-child(6){border-top:1px solid var(--line)!important;padding-top:5px!important}}
+@media (min-width:761px) and (max-width:1100px){.clans{grid-template-columns:minmax(0,1fr)!important}}
+.ctabs .ps-ind{width:calc(100%/3)!important;transform:translateX(calc(var(--i,0)*100%))!important}
+@media (max-width:760px){
+ .clans[data-show="main"] .clan:nth-child(3),.clans[data-show="second"] .clan:nth-child(3),.clans[data-show="third"] .clan:nth-child(1),.clans[data-show="third"] .clan:nth-child(2){visibility:hidden;pointer-events:none}
+ .clans[data-show]>.clan:nth-child(3){grid-area:1/1}}
 /* ===== portrait d'un membre du staff (joueur.html) : mêmes composants que la page d'accueil ===== */
 .pt-back{display:inline-block;margin:0 0 16px;font-weight:600;font-size:15px;color:var(--soft);text-decoration:none}
 .pt-back:hover{color:var(--ink)}
@@ -1880,7 +1890,7 @@ body.portrait{background:var(--cream)}
  </div>
 </header>
 <main id="top"><div id="fiche"><section class="s pt"><div class="wrap"><p class="pt-empty">Chargement du portrait…</p></div></section></div></main>
-<footer><div class="wrap"><span>Gravaen · Clash of Clans</span><span>Clan principal #2C0CVRCPV · Clan secondaire #2J0UPJVQJ · <a href="https://discord.gg/XAUWg3rnj" target="_blank" rel="noopener">Discord</a></span><p class="legal">Ce contenu n’est pas officiel et n’a pas reçu le soutien de Supercell. Pour plus d’informations, veuillez consulter le règlement de Supercell sur les contenus créés par les fans : <a href="https://supercell.com/en/fan-content-policy/fr/" target="_blank" rel="noopener">supercell.com/en/fan-content-policy/fr</a>. Icônes de ligue : <a href="https://github.com/ClashKingInc/ClashKingAssets" target="_blank" rel="noopener">ClashKing</a>.</p>
+<footer><div class="wrap"><span>Gravaen · Clash of Clans</span><span>Clan principal #2C0CVRCPV · Clan secondaire #2J0UPJVQJ · Troisième clan #2C09JVY2J · <a href="https://discord.gg/XAUWg3rnj" target="_blank" rel="noopener">Discord</a></span><p class="legal">Ce contenu n’est pas officiel et n’a pas reçu le soutien de Supercell. Pour plus d’informations, veuillez consulter le règlement de Supercell sur les contenus créés par les fans : <a href="https://supercell.com/en/fan-content-policy/fr/" target="_blank" rel="noopener">supercell.com/en/fan-content-policy/fr</a>. Icônes de ligue : <a href="https://github.com/ClashKingInc/ClashKingAssets" target="_blank" rel="noopener">ClashKing</a>.</p>
 </div></footer>
 <script>
 const m=document.getElementById('menu'),l=document.getElementById('links'),mi=document.getElementById('mi');
