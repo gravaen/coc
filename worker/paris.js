@@ -13,14 +13,28 @@ const MISE_MIN = 10;
 const MARGE_RES = 0.06;    // marge de la banque sur les cotes « résultat »
 const MARGE_MVP = 0.10;    // et sur « meilleur attaquant »
 const MIN_PARIS_CLASSEMENT = 5; // pour gagner la ligue, il faut avoir parié au moins 5 fois
-const PIED = "Jetons fictifs, sans argent réel · réservé aux 18 ans et plus";
+const PIED = "Jetons fictifs, sans argent réel";
 const JAUNE = 0xf8c801;
 
 // ---------- cotes ----------
 // étoiles attendues d'une attaque selon l'écart d'HDV (attaquant − défenseur) et la progression de ses héros (0 à 1)
 export function etoiles(ecart, hp) {
   const base = ecart >= 2 ? 2.9 : ecart === 1 ? 2.7 : ecart === 0 ? 2.2 : ecart === -1 ? 1.3 : 0.6;
-  return Math.max(0, Math.min(3, base + ((hp == null ? 0.85 : hp) - 0.85) * 1.2));
+  return Math.max(0, Math.min(3, base + ((hp == null ? 0.85 : hp) - 0.85) * 2));   // héros au max : +0,3 étoile ; très en retard : jusqu'à −1
+}
+// progression des héros d'un joueur par rapport au maximum de son HDV (même table que la fiche diagnostic)
+const HCAPS = { 7: [10, 0, 0, 0, 0, 0], 8: [20, 10, 0, 0, 0, 0], 9: [30, 30, 10, 0, 0, 0], 10: [40, 40, 20, 0, 0, 0], 11: [50, 50, 30, 20, 0, 0], 12: [65, 65, 40, 40, 0, 0], 13: [75, 75, 50, 50, 25, 0], 14: [85, 85, 60, 60, 30, 0], 15: [90, 90, 70, 65, 40, 10], 16: [95, 95, 80, 70, 45, 15], 17: [100, 100, 90, 75, 50, 20], 18: [110, 110, 95, 85, 55, 25] };
+const HNOMS = ["Barbarian King", "Archer Queen", "Minion Prince", "Grand Warden", "Royal Champion", "Dragon Duke"];
+export function progHeros(p) {
+  const caps = HCAPS[Math.min(18, Math.max(7, p.townHallLevel || 7))], tot = caps.reduce((a, b) => a + b, 0);
+  const lv = HNOMS.map((n) => ((p.heroes || []).find((h) => h.name === n && h.village === "home") || {}).level || 0);
+  return tot ? lv.reduce((a, l, i) => a + Math.min(l, caps[i]), 0) / tot : 1;
+}
+async function herosDe(env, membres) {   // vrais héros de chaque joueur (API du jeu), en parallèle
+  const r = await Promise.all(membres.map((x) => coc(env, "/players/" + encodeURIComponent(x.tag)).catch(() => null)));
+  const o = {};
+  r.forEach((p, i) => { if (p) o[membres[i].tag] = progHeros(p); });
+  return o;
 }
 function phi(x) { // loi normale cumulée
   const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
@@ -38,7 +52,7 @@ export function cotes(nous, eux) {
   for (let i = 0; i < n; i++) {
     const a = nous[i], d = eux[i];
     const x = etoiles(a.th - d.th, a.hp);
-    eN += x; eE += etoiles(d.th - a.th, null);
+    eN += x; eE += etoiles(d.th - a.th, d.hp);
     att.push({ tag: a.tag, name: a.name, th: a.th, s: x + 0.6 * ((a.hp == null ? 0.85 : a.hp) - 0.85) });
   }
   const sigma = Math.sqrt(2 * n * 0.8) || 1;
@@ -146,8 +160,11 @@ async function clanCron(env, tag, nomClan, hp) {
         if (!w || (w.clan.tag !== tag && w.opponent.tag !== tag)) continue;
         if (w.state !== "preparation") break;   // déjà commencée : trop tard pour parier
         const us = w.clan.tag === tag ? w.clan : w.opponent, them = w.clan.tag === tag ? w.opponent : w.clan;
-        const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hp[x.tag] }));
-        const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: null }));
+        const hEux = await herosDe(env, ordre(them).slice(0, 15));   // héros de l'adversaire, lus à l'ouverture des paris
+        const manq = ordre(us).filter((x) => hp[x.tag] == null);
+        const hNous = manq.length ? await herosDe(env, manq) : {};
+        const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hp[x.tag] != null ? hp[x.tag] : hNous[x.tag] }));
+        const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hEux[x.tag] }));
         const c = cotes(nous, eux);
         const o = { res: c, mvp: c.mvp };
         const info = { id, nomClan, adversaire: them.name, manche: last.i + 1, fin: unix(w.startTime) };
@@ -202,11 +219,12 @@ async function finLigue(env, saison) {
   if (await env.DB.prepare("SELECT id FROM marches WHERE id=?").bind(k).first()) return;
   const restants = await env.DB.prepare("SELECT COUNT(*) n FROM marches WHERE saison=? AND type='res' AND etat!='regle'").bind(saison).first();
   if (restants && restants.n) return;
-  const top = (await env.DB.prepare("SELECT * FROM joueurs WHERE saison=? AND paris>=? ORDER BY solde DESC LIMIT 10").bind(saison, MIN_PARIS_CLASSEMENT).all()).results || [];
+  // départage : le plus de jetons, puis le plus de paris gagnés, puis le premier à avoir parié dans la ligue
+  const top = (await env.DB.prepare("SELECT j.*, (SELECT COUNT(*) FROM paris p JOIN marches m ON m.id=p.marche WHERE p.joueur=j.id AND m.saison=j.saison AND p.gain>p.mise) AS gagnes, (SELECT MIN(p.ts) FROM paris p JOIN marches m ON m.id=p.marche WHERE p.joueur=j.id AND m.saison=j.saison) AS premier FROM joueurs j WHERE j.saison=? AND j.paris>=? ORDER BY j.solde DESC, gagnes DESC, premier ASC LIMIT 10").bind(saison, MIN_PARIS_CLASSEMENT).all()).results || [];
   await env.DB.prepare("INSERT INTO marches (id, saison, type, etat) VALUES (?,?,'fin','regle')").bind(k, saison).run();
   if (!top.length) return;
   await discord(env, "POST", "/channels/" + env.PARIS_CHANNEL_ID + "/messages", {
-    content: "🏆 <@" + top[0].id + "> remporte les paris de la ligue et gagne le **pass de saison** !",
+    content: "🏆 <@" + top[0].id + "> remporte les paris de la ligue !\nLe **bonus de ligue** revient au mieux classé des membres de Gravaen 1 ou 2.",
     allowed_mentions: { users: [top[0].id] },
     embeds: [{ title: "Classement final des paris · ligue " + saison, color: JAUNE, description: top.map((j, i) => (i + 1) + ". <@" + j.id + "> · **" + j.solde.toLocaleString("fr-FR") + "** jetons").join("\n"), footer: { text: "Au moins " + MIN_PARIS_CLASSEMENT + " paris pour être classé · " + PIED } }],
   });

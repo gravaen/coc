@@ -19,7 +19,7 @@ database_id = "88222526-7fbb-4730-a304-fac363e18d43"
 
 # interrupteur des paris dans le salon : "0" = coupés (seul le lien de test marche), "1" = actifs
 [vars]
-PARIS_ACTIF = "0"
+PARIS_ACTIF = "1"
 
 [triggers]
 crons = ["*/10 * * * *"]
