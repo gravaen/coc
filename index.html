@@ -2042,8 +2042,8 @@ secs.forEach(x=>io.observe(x));
   e.preventDefault();var tag=inp.value.trim();if(!tag)return;
   res.innerHTML='<p class="jd-load">Recherche du joueur…</p>';
   call(tag,false).then(function(a){last=a;step(2);
-   if(a.discord){res.innerHTML=card(a)+'<p class="jr-fiche"><b>Ta fiche diagnostic complète t’attend sur Discord</b><span>Tes héros, tes 6 jauges et les points précis où tu dois progresser.</span></p><a class="cta jr-send" href="'+API+'auth?tag='+encodeURIComponent(a.tag)+'">Envoyer</a><p class="jr-note">Tu confirmes ton compte, puis tu rejoins le serveur&nbsp;: un simple bonjour suffit.</p>';return}
-   res.innerHTML=card(a)+'<p class="jr-fiche"><b>Ta fiche diagnostic complète t’attend sur Discord</b><span>Tes héros, tes 6 jauges et les points précis où tu dois progresser.</span></p><button class="cta jr-send" type="button" id="join-send">Envoyer</button><p class="jr-note">Ta candidature part au staff.</p>';
+   if(a.discord){res.innerHTML=card(a)+'<p class="jr-fiche"><b>Ta fiche diagnostic complète t’est envoyée dès que tu rejoins le serveur</b><span>Tes héros, tes 6 jauges et les points précis où tu dois progresser.</span></p><a class="cta jr-send" href="'+API+'auth?tag='+encodeURIComponent(a.tag)+'">Envoyer</a><p class="jr-note">Tu confirmes ton compte, puis tu rejoins le serveur&nbsp;: un simple bonjour suffit.</p>';return}
+   res.innerHTML=card(a)+'<p class="jr-fiche"><b>Ta fiche diagnostic complète t’est envoyée dès que tu rejoins le serveur</b><span>Tes héros, tes 6 jauges et les points précis où tu dois progresser.</span></p><button class="cta jr-send" type="button" id="join-send">Envoyer</button><p class="jr-note">Ta candidature part au staff.</p>';
    document.getElementById('join-send').addEventListener('click',send);
   }).catch(function(err){res.innerHTML='<p class="jd-err">'+esc(err.message==='Failed to fetch'?'Connexion impossible, réessaie dans un instant.':err.message)+'</p>'});
  });
@@ -2231,8 +2231,8 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
   var all=Object.keys(d.players||{}).map(function(t){var x=d.players[t];if(x)x._t=t;return x}).filter(function(p){return p&&(p.role==='leader'||p.role==='coLeader')});
   /* une seule carte par personne : les comptes secondaires (« Fred 2 », « Losscho 3.0 », « panaone mini »…) sont regroupés avec le compte principal */
   var who=function(n){var w=String(n||'').toLowerCase().replace(/[^a-z0-9à-ÿ\s.]/g,' ').trim().split(/\s+/);while(w.length>1&&/^(\d+(\.\d+)?|mini|max|alt|bis)$/.test(w[w.length-1]))w.pop();return w.join(' ').replace(/\d+$/,'')||String(n)};
-  var ALT={liam:1,ezio:1};  /* comptes secondaires de membres du staff : pas de carte à eux */
-  all=all.filter(function(p){return !ALT[who(p.n)]});
+  var ALT={'#LQ882L02C':1,'#R2G2R2UQP':1};  /* comptes secondaires de membres du staff (Liam = Losscho, Ezio) : pas de carte à eux */
+  all=all.filter(function(p){return !ALT[p._t]});
   var by={};all.forEach(function(p){var k=who(p.n),o=by[k];if(!o||(p.th||0)>(o.th||0)||((p.th||0)===(o.th||0)&&(p.score||0)>(o.score||0)))by[k]=p;if(p.role==='leader')by[k]._chef=1;if(o&&o._chef)by[k]._chef=1});
   var st=Object.values(by).sort(function(a,b){var A=a.role==='leader'||a._chef,B2=b.role==='leader'||b._chef;return (A?0:1)-(B2?0:1)||(b.score||0)-(a.score||0)});
   if(!st.length){box.closest('section').hidden=true;return}

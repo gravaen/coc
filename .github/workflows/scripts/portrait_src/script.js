@@ -24,13 +24,30 @@ function tabsOn(id,fn){var g=document.getElementById(id);if(!g)return;var ind=g.
  g.querySelectorAll('.ps-b').forEach(function(b){b.addEventListener('click',function(){g.querySelectorAll('.ps-b').forEach(function(x){x.setAttribute('aria-selected',x===b)});mv();fn(b.dataset.v)})});
  mv();window.addEventListener('resize',mv)}
 function fail(msg){root.innerHTML='<section class="s pt"><div class="wrap"><p class="pt-empty">'+msg+'</p><p><a class="cta" href="./#staff">Voir le staff</a></p></div></section>'}
+/* joueur hors du clan (lien envoyé en message privé par le bot quand il rejoint le Discord) : même page, calculée à la demande par le worker */
+var API='https://gravaen-candidature.gravaen-coc.workers.dev/';
+function ext(q){return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tag:q,profil:true})}).then(function(r){return r.json().then(function(d){if(!r.ok||d.error)throw new Error(d.error||'Fiche introuvable');return d})})}
+function nope(e){root.innerHTML='<section class="s pt"><div class="wrap"><p class="pt-empty">'+esc(e&&e.message?e.message:'Fiche introuvable. Vérifie le tag et réessaie.')+'</p><p><a class="cta" href="./">Retour à l’accueil</a></p></div></section>'}
 var q=new URLSearchParams(location.search).get('t')||'';if(q&&q.charAt(0)!=='#')q='#'+q;
-Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})})).then(function(res){
+/* points de la saison d'un joueur hors du clan, comme s'il était chez nous : ses étoiles de ligue de clans et de guerre depuis le début
+   de la saison, son classé et ses dons, classés parmi nos membres avec la même grille (la capitale n'est connue que dans le clan) */
+function tierX(lg){lg=String(lg||'');if(/legend/i.test(lg)){var r=(lg.match(/(III|II|I)\s*$/)||[])[1];return r==='III'?34:r==='II'?35:36}var n=lg.match(/(\d+)\s*$/);return n?+n[1]:0}
+function extScore(x,P,season){var since=season?Date.UTC(+season.slice(0,4),+season.slice(5,7)-1,+season.slice(8,10),5)/1000:0,A=((x.hits||{}).atk||[]).filter(function(a){return a[0]>=since});
+ var v={cwl:A.filter(function(a){return a[1]==='cwl'}).reduce(function(s2,a){return s2+a[2]},0),gdc:A.filter(function(a){return a[1]==='war'}).reduce(function(s2,a){return s2+a[2]},0),cap:0,rk:x.tr||0,don:x.don||0};
+ var me={n:x.n,th:x.th,lg:x.lg,lgi:x.lgi,v:v,ext:1,p:{},r:{}},val=function(y,k){var vv=y.v||{};return k==='rk'?(tierX(y.lg)*1e5+(vv.rk||0)):(vv[k]||0)},T=Object.keys(P);
+ Object.keys(G).forEach(function(k){var m=val(me,k);if(!(m>0))return;var r=1;T.forEach(function(t){if(val(P[t],k)>m)r++});if(r<=G[k][2]){me.r[k]=r;me.p[k]=(G[k][2]+1-r)*G[k][1]}});
+ me.score=Math.round(Object.keys(me.p).reduce(function(s2,k){return s2+me.p[k]},0)*10)/10;
+ if(me.score>0){var rr=1;T.forEach(function(t){if((P[t].score||0)>me.score)rr++});me.rank=rr}
+ return me}
+function show(res){
  var F=res[0].players||{},P=res[1].players||{},season=res[1].season||res[0].season||'';
  var staff=Object.keys(P).filter(function(t){return P[t].role==='leader'||P[t].role==='coLeader'}).map(function(t){var x=P[t];x._t=t;return x}).sort(function(a,b){return (a.role==='leader'?0:1)-(b.role==='leader'?0:1)||(b.score||0)-(a.score||0)});
  var used={};staff.forEach(function(p){var c=Object.keys(I).filter(function(k){return force(p,k)>0}).sort(function(a,b){return force(p,b)-force(p,a)});var m=c.filter(function(k){return !used[k]})[0]||c[0];if(m)used[m]=1;p._c=m?[m].concat(c.filter(function(k){return k!==m}).slice(0,1)):[]});
  if(!q){if(!staff[0])return fail('Le staff s’affichera ici dès le prochain relevé.');q=staff[0]._t}
- var f=F[q],p=P[q];if(!f&&!p)return fail('Ce portrait n’existe pas, ou ce joueur ne fait plus partie du staff.');
+ var f=F[q],p=P[q];
+ if(!f&&!p){root.innerHTML='<section class="s pt"><div class="wrap"><p class="pt-empty">Chargement du profil…</p></div></section>';
+  return ext(q).then(function(x){F[q]=x;P[q]=extScore(x,P,season);show(res)}).catch(nope)}
+ var EXT=!!p.ext;
  f=f||{};p=p||{v:{}};var v=p.v||{};
  var name=f.n||p.n,th=f.th||p.th,chef=(f.role||p.role)==='leader',clan=(f.c||p.c)==='second'?'Gravaen 2':'Gravaen 1';
  document.title=name+' · Gravaen';
@@ -39,15 +56,15 @@ Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetc
  var SG={cwl:function(){return nb(v.cwl||0)+' étoiles en Ligue de clans ce mois-ci'},gdc:function(){return nb(v.gdc||0)+' étoiles en guerre ce mois-ci'},cap:function(){return nb(v.cap||0)+' d’or pillé en capitale'},rk:function(){return nb(f.tr!=null?f.tr:(v.rk||0))+' trophées en '+lig(f.lg||p.lg)},don:function(){return nb(v.don||0)+' troupes données à l’équipe'}};
  var cs=Object.keys(G).filter(function(k){return (p.r||{})[k]}).sort(function(a,b){return p.r[a]-p.r[b]}).slice(0,2);
  var prof=cs.length?cs.map(function(k){return SG[k]()}).join(' · ').replace(/^./,function(c){return c.toUpperCase()}):prof0;
- var bd=[];if(p.b)bd=p.b.filter(function(k){return B[k]});else{if(p.rank===1)bd.push('champ');Object.keys(G).forEach(function(k){var r=(p.r||{})[k];if(r&&r<=3)bd.push(k)})}  /* badges de la dernière saison terminée, sinon de la saison en cours */
+ var bd=[];if(EXT);else if(p.b)bd=p.b.filter(function(k){return B[k]});else{if(p.rank===1)bd.push('champ');Object.keys(G).forEach(function(k){var r=(p.r||{})[k];if(r&&r<=3)bd.push(k)})}  /* badges de la dernière saison terminée, sinon de la saison en cours */
  var link='https://link.clashofclans.com/fr?action=OpenPlayerProfile&tag='+encodeURIComponent(q.replace('#',''));
  var lgi=f.lgi||p.lgi,lgn=lig(f.lg||p.lg),tr=f.tr!=null?f.tr:(v.rk||0);
  var mo=season?MOIS[+season.slice(5,7)-1]+' '+season.slice(0,4):'';
  var h='';
  /* En-tête : identité, badges, profil, bouton */
  var w=f.war||{},atk=w.atk||0,HT=f.hits||{atk:[],def:[]},FA=f.fam,PP=p.p||{};
- h+='<section class="pt-hero"><div class="wrap">'+(/^(leader|coLeader)$/.test(f.role||p.role)?'<a class="pt-back" href="./#staff">← Le staff</a>':'<a class="pt-back" href="./#meilleurs">← Le classement</a>')+'<div class="pw-hero"><div class="pt-who">';
- var hdvf='hdv-'+Math.max(1,Math.min(18,+th||1))+'.webp';h+='<img class="pt-hdv" src="'+((window.__IMG||{})[hdvf]||hdvf)+'" alt="Hôtel de ville niveau '+esc(th)+'" width="84" height="98"><div class="pt-nm"><p class="pt-role">'+({leader:'Chef',coLeader:'Chef adjoint',admin:'Aîné',member:'Membre'}[f.role||p.role]||'Membre')+' · HDV '+esc(th)+(f.xp?' · Niveau '+esc(f.xp):'')+'</p><h1>'+esc(name)+'</h1>';
+ h+='<section class="pt-hero"><div class="wrap">'+(EXT?'':/^(leader|coLeader)$/.test(f.role||p.role)?'<a class="pt-back" href="./#staff">← Le staff</a>':'<a class="pt-back" href="./#meilleurs">← Le classement</a>')+'<div class="pw-hero"><div class="pt-who">';
+ var hdvf='hdv-'+Math.max(1,Math.min(18,+th||1))+'.webp';h+='<img class="pt-hdv" src="'+((window.__IMG||{})[hdvf]||hdvf)+'" alt="Hôtel de ville niveau '+esc(th)+'" width="84" height="98"><div class="pt-nm"><p class="pt-role">'+(EXT?(f.clan?esc(f.clan):'Sans clan'):({leader:'Chef',coLeader:'Chef adjoint',admin:'Aîné',member:'Membre'}[f.role||p.role]||'Membre'))+' · HDV '+esc(th)+(f.xp?' · Niveau '+esc(f.xp):'')+'</p><h1>'+esc(name)+'</h1>';
  h+='<button class="pt-tag copytag" type="button" data-copy="'+esc(q)+'" aria-label="Copier le tag '+esc(q)+'"><span class="tt">'+esc(q)+'</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button>'+'</div></div>';
  h+='<a class="cta pw-open" href="'+link+'" target="_blank" rel="noopener">Ouvrir dans le jeu<svg class="pt-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg></a></div>';
  var RK=function(r){return r===1?'1er':r+'e'};
@@ -59,19 +76,27 @@ Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetc
  function wg(t,r,cells,foot,cls){return '<div class="pw'+(cls?' '+cls:'')+'"><div class="pw-h"><b>'+t+'</b>'+(r?'<span>'+r+'</span>':'')+'</div>'+(cells?'<div class="pw-g n'+cells.length+'">'+cells.map(function(c){return '<div><dt>'+c[0]+'</dt><dd>'+c[1]+'</dd>'+(c[2]?'<small>'+c[2]+'</small>':'')+'</div>'}).join('')+'</div>':'')+(foot?'<div class="pw-f">'+foot+'</div>':'')+'</div>'}
  h+='<section class="s pt pw-main"><div class="wrap">';
  /* Aperçu */
- var triR=FA?FA.tri:(atk?Math.round((w.tri||0)/atk*100):null),tot=Object.keys(G).reduce(function(a,k){return a+(PP[k]||0)},0);
+ /* taux de triples de l'aperçu : la saison quand elle compte assez d'attaques, sinon ses 30 derniers jours (90 si besoin), comme l'onglet Guerre */
+ var now_=Date.now()/1000,rate=function(L,d,min){L=(L||[]).filter(function(x){return x[0]>=now_-d*86400});return L.length>=min?[L.filter(function(x){return x[2]===3}).length/L.length*100,L.reduce(function(a2,x){return a2+x[3]},0)/L.length]:null};
+ var TR=null;if(!FA||EXT){var win=30,mine=rate(HT.atk,30,5)||(win=90,rate(HT.atk,90,5));
+  if(mine){var oth=Object.keys(F).filter(function(t){return t!==q}).map(function(t){return rate((F[t].hits||{}).atk,win,5)}).filter(Boolean);
+   TR={tri:Math.round(mine[0]),better:oth.length?Math.round(oth.filter(function(o){return o[0]<mine[0]}).length/oth.length*100):null};
+   if(EXT&&oth.length){var all2=oth.concat([mine]);FA={n:all2.length,tri:TR.tri,triBetter:TR.better,triAvg:Math.round(all2.reduce(function(a2,o){return a2+o[0]},0)/all2.length),pct:Math.round(mine[1]),pctBetter:Math.round(oth.filter(function(o){return o[1]<mine[1]}).length/oth.length*100),pctAvg:Math.round(all2.reduce(function(a2,o){return a2+o[1]},0)/all2.length)}}}
+  else{var m1=rate(HT.atk,90,1);if(m1)TR={tri:Math.round(m1[0]),better:null}}}
+ var triR=FA&&!EXT?FA.tri:(TR?TR.tri:null),triB=FA&&!EXT?FA.triBetter:(TR?TR.better:null),tot=Object.keys(G).reduce(function(a,k){return a+(PP[k]||0)},0);
  var split=tot?'<p class="pw-l">D’où viennent ses points</p><div class="pt-split">'+Object.keys(G).map(function(k){var x=PP[k]||0;return x?'<i style="width:'+(x/tot*100)+'%;background:'+COL[k]+'" title="'+G[k][0]+'"></i>':''}).join('')+'</div><div class="pt-leg">'+Object.keys(G).filter(function(k){return PP[k]}).map(function(k){return '<span><u style="background:'+COL[k]+'"></u>'+G[k][0]+' <b>'+nb(PP[k])+'</b></span>'}).join('')+'</div>':'';
  var NJ=Object.keys(P).length,ALL=(HT.atk||[]).slice().sort(function(a,b){return b[0]-a[0]});
  h+='<div class="pw-p" data-p="apercu">';
  function tierOf(lg){lg=String(lg||'');if(/legend/i.test(lg)){var r=(lg.match(/(III|II|I)\s*$/)||[])[1];return r==='III'?34:r==='II'?35:36}var n=lg.match(/(\d+)\s*$/);return n?+n[1]:0}
  function val(x,k){var vv=x.v||{};return k==='rk'?(tierOf(x.lg)*1e5+(vv.rk||0)):(vv[k]||0)}
  function place(k){var me=val(p,k);if(!(me>0))return '';var r=1;Object.keys(P).forEach(function(t){if(val(P[t],k)>me)r++});return (r===1?'1er':r+'e')+' sur '+NJ}
- h+=wg('Saison de '+esc(mo.split(' ')[0]),'',[['Points de la saison','<span data-n="'+(p.score||0)+'">'+nb(p.score||0)+'</span>',p.rank?(p.rank===1?'1er':p.rank+'e')+' sur '+NJ+' joueurs':''],['Taux de triples',triR!=null?'<span data-n="'+triR+'">'+triR+'</span>&nbsp;%':'—',FA?'Meilleur que '+FA.triBetter+'&nbsp;% du clan':'']],split,'pw-hi');
+ h+=wg('Saison de '+esc(mo.split(' ')[0]),'',[['Points de la saison','<span data-n="'+(p.score||0)+'">'+nb(p.score||0)+'</span>',p.rank?(EXT?'Serait ':'')+(p.rank===1?'1er':p.rank+'e')+' sur '+NJ+' joueurs':''],['Taux de triples',triR!=null?'<span data-n="'+triR+'">'+triR+'</span>&nbsp;%':'—',triB?'Meilleur que '+triB+'&nbsp;% du clan':'']],split,'pw-hi');
  if(ALL.length){var a10=ALL.slice(0,10),s3=a10.filter(function(x){return x[2]===3}).length;
   h+=wg('Ses 10 dernières attaques','',null,'<div class="pw-chips">'+a10.map(function(x){return '<span class="c'+x[2]+'" title="'+(x[1]==='cwl'?'Ligue de clans':'Guerre')+' · '+Math.round(x[3])+' %">'+x[2]+SV(!x[2])+'</span>'}).join('')+'</div><button type="button" class="pw-more" data-go="guerre">Toute sa guerre <span aria-hidden="true">→</span></button>')}
  h+='<div class="pw-three">';
  h+='<div class="pw pw-mini"><div class="pw-h"><b>Classé</b><button type="button" class="pw-more" data-go="classe">Voir <span aria-hidden="true">→</span></button></div><div class="pw-rkb">'+(lgi?'<img src="'+esc(lgi)+'" alt="Blason '+esc(lgn)+'">':'<span class="pt-wph" aria-hidden="true"></span>')+'<div><p class="pw-mid">'+esc(lgn)+'</p><p class="pw-sub">'+TRO+nb(tr)+' · record '+nb(f.best||0)+'</p>'+(place('rk')?'<p class="pw-pl">'+place('rk')+'</p>':'')+'</div></div></div>';
- h+=wg('Capitale','',[['Or de capitale pillé','<span data-n="'+(v.cap||0)+'">'+nb(v.cap||0)+'</span>',place('cap')]],null,'pw-mini');
+ if(EXT)h+=wg('Capitale','',[['Or de capitale donné','<span data-n="'+(f.capT||0)+'">'+nb(f.capT||0)+'</span>','au total']],null,'pw-mini');
+ else h+=wg('Capitale','',[['Or de capitale pillé','<span data-n="'+(v.cap||0)+'">'+nb(v.cap||0)+'</span>',place('cap')]],null,'pw-mini');
  h+=wg('Dons','',[['Troupes données','<span data-n="'+(v.don||0)+'">'+nb(v.don||0)+'</span>',place('don')]],null,'pw-mini');
  h+='</div></div>';
  /* Guerre */
@@ -93,6 +118,9 @@ Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetc
  h+='<div class="pw-p" data-p="armee" hidden>'+(T.length?'<div class="pw-ctl">'+tabs('sa',T.map(function(x){var l=A[x[0]];return [x[0],x[1]+' '+l.filter(function(u){return u[1]>=u[2]}).length+'/'+l.length]}),T[0][0])+'</div><div class="pw"><div id="army"></div></div>':'<div class="pw"><p class="pt-empty">L’armée s’affichera au prochain relevé.</p></div>')+'</div>';
  h+='</div></section>';
  root.innerHTML=h;
+ /* menu du haut : « Organisation » pour un profil du staff, « Classement » pour un membre, rien pour un joueur hors du clan */
+ var cur=EXT?'':(/^(leader|coLeader)$/.test(f.role||p.role)?'./#staff':'./#meilleurs');
+ document.querySelectorAll('a[href="./#staff"],a[href="./#meilleurs"]').forEach(function(a){if(a.closest('#fiche'))return;if(a.getAttribute('href')===cur)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
  /* « ← Le staff / Le classement » : retour en arrière quand on vient de l'accueil, pour retrouver l'endroit exact */
  document.querySelectorAll('.pt-back').forEach(function(b){b.addEventListener('click',function(e){try{var r=new URL(document.referrer);if(r.origin===location.origin&&/\/(index\.html)?$/.test(r.pathname)&&history.length>1){e.preventDefault();history.back()}}catch(_){}})});
  document.querySelectorAll('.copytag').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy,s=b.querySelector('.tt');var ok=function(){s.textContent='Copié';setTimeout(function(){s.textContent=t},1400)};if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,function(){});})});
@@ -121,7 +149,8 @@ Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetc
   if(k==='heroes'){el.className='pw-hr';el.innerHTML=l.map(function(u){return '<div class="pw-hrr"><img src="'+ico('heroes',u[0])+'" alt="'+esc(u[0])+'" loading="lazy"><div class="nm">'+esc(HFR[u[0]]||u[0])+lvl(u)+'</div>'+(u[3]&&u[3].length?'<div class="pw-eq">'+u[3].map(function(e){return '<div><img src="'+ico('equip',e[0])+'" alt="'+esc(e[0])+'" title="'+esc(e[0])+'" loading="lazy">'+e[1]+'</div>'}).join('')+'</div>':'')+'</div>'}).join('');return}
   el.className='pw-ar';el.innerHTML=l.map(function(u){return '<div class="pw-u'+(u[1]>=u[2]?' mx':'')+'" title="'+esc(u[0])+'"><img src="'+ico(k,u[0])+'" alt="'+esc(u[0])+'" loading="lazy">'+lvl(u)+'</div>'}).join('')}
  if(T.length){army(T[0][0]);tabsOn('sa',army)}
-}).catch(function(){fail('Le portrait n’a pas pu être chargé. Réessaie dans un instant.')});
+}
+Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})})).then(show).catch(function(){if(q)show([{players:{}},{players:{}}]);else fail('Le portrait n’a pas pu être chargé. Réessaie dans un instant.')});
 })();
 /* barre du haut : le blason du clan remplace « Gravaen » quand on a dépassé l'en-tête, comme sur l'accueil */
 (function(){var r=document.documentElement,t=false;

@@ -12,7 +12,6 @@ head=head.replace('</style>',open(D+'extra.css',encoding='utf-8').read()+'\n</st
 i=src.index('<header class="nav">');j=src.index('</header>',i)+9
 nav=src[i:j].replace('href="#top"','href="./"').replace('aria-label="Gravaen, retour en haut de page"','aria-label="Gravaen, page d’accueil"')
 nav=re.sub(r'href="#(vision|clans|staff|meilleurs)"',r'href="./#\1"',nav)
-nav=nav.replace('<a href="./#staff">Organisation</a>','<a href="./#staff" aria-current="true">Organisation</a>')
 fi=src.index('<footer>');fj=src.index('</footer>',fi)+9
 menu='''<script>
 const m=document.getElementById('menu'),l=document.getElementById('links'),mi=document.getElementById('mi');

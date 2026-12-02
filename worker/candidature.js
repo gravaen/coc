@@ -194,6 +194,59 @@ async function player(tag, env) {
   return analyse(await r.json());
 }
 
+// profil complet d'un joueur hors du clan, au même format que data/fiches.json (page joueur.html) :
+// armée, ligue, guerres et ligue de clans des 90 derniers jours (ClashKing), calculé à la demande.
+const PETS = new Set(["L.A.S.S.I", "Electro Owl", "Mighty Yak", "Unicorn", "Frosty", "Diggy", "Poison Lizard", "Phoenix", "Spirit Fox", "Angry Jelly", "Sneezy", "Greedy Raven"]);
+const SIEGE = new Set(["Wall Wrecker", "Battle Blimp", "Stone Slammer", "Siege Barracks", "Log Launcher", "Flame Flinger", "Battle Drill", "Troop Launcher"]);
+const SUPER = new Set(["Super Barbarian", "Super Archer", "Super Giant", "Sneaky Goblin", "Super Wall Breaker", "Rocket Balloon", "Super Wizard", "Super Dragon", "Inferno Dragon", "Super Minion", "Super Valkyrie", "Super Witch", "Ice Hound", "Super Bowler", "Super Miner", "Super Hog Rider", "Super Yeti"]);
+const ckTs = (x) => { const m = String(x || "").match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000 : 0; };
+async function profil(tag, env) {
+  const r = await fetch(API + "/players/" + encodeURIComponent(tag), { headers: { Authorization: "Bearer " + env.COC_TOKEN } });
+  if (r.status === 404) throw Object.assign(new Error("Joueur introuvable"), { code: 404 });
+  if (!r.ok) throw Object.assign(new Error("API Clash of Clans indisponible (" + r.status + ")"), { code: 502 });
+  const p = await r.json();
+  const home = (xs) => (xs || []).filter((x) => x.village === "home");
+  const lvl = (x) => [x.name, x.level || 0, x.maxLevel || 0];
+  const troops = home(p.troops);
+  const lt = p.leagueTier || p.league || {};
+  const now = Math.floor(Date.now() / 1000);
+  const atk = [], def = [], cwl = [], war = [];
+  try {
+    const c = await fetch("https://api.clashk.ing/player/" + encodeURIComponent(tag) + "/warhits?timestamp_start=" + (now - 90 * 86400) + "&timestamp_end=" + now + "&limit=500", { headers: { "User-Agent": "gravaen-site (github.com/gravaen/coc)" } });
+    const items = c.ok ? ((await c.json()).items || []) : [];
+    const m0 = new Date(); const cwlStart = Date.UTC(m0.getUTCFullYear(), m0.getUTCMonth(), 1) / 1000;
+    for (const it of items) {
+      const w = it.war_data || {};
+      if (w.type === "friendly") continue;
+      const kind = w.type === "cwl" ? "cwl" : "war", ts = ckTs(w.endTime || w.startTime), a = it.attacks || [];
+      for (const x of a) atk.push([ts, kind, x.stars || 0, x.destructionPercentage || 0]);
+      for (const x of it.defenses || []) def.push([ts, kind, x.stars || 0, x.destructionPercentage || 0]);
+      if (kind === "cwl" && ckTs(w.startTime || w.preparationStartTime) >= cwlStart) {
+        const a0 = a[0] || {};
+        cwl.push([ckTs(w.preparationStartTime || w.startTime), a0.stars || 0, a0.destructionPercentage || 0, (a0.defender || {}).townhallLevel || 0, a.length]);
+      }
+      if (kind === "war" && ts >= now - 30 * 86400) for (const x of a) war.push([x.stars || 0, x.destructionPercentage || 0]);
+    }
+  } catch (e) {}
+  cwl.sort((x, y) => x[0] - y[0]);
+  return {
+    n: p.name, th: p.townHallLevel, xp: p.expLevel, tr: p.trophies || 0, best: p.bestTrophies || 0, wsT: p.warStars || 0,
+    lg: lt.name, lgi: (lt.iconUrls || {}).medium || (lt.iconUrls || {}).small, clan: p.clan ? p.clan.name : null,
+    don: p.donations || 0, capT: p.clanCapitalContributions || 0,
+    cwl: cwl.slice(0, 7).map((x) => x.slice(1)),
+    war: { atk: war.length, tri: war.filter((x) => x[0] === 3).length },
+    hits: { atk, def },
+    army: {
+      heroes: home(p.heroes).map((h) => lvl(h).concat([(h.equipment || []).map((e) => [e.name, e.level || 0])])),
+      equip: home(p.heroEquipment).map(lvl),
+      troops: troops.filter((t) => !PETS.has(t.name) && !SIEGE.has(t.name) && !SUPER.has(t.name)).map(lvl),
+      spells: home(p.spells).map(lvl),
+      pets: troops.filter((t) => PETS.has(t.name)).map(lvl),
+      siege: troops.filter((t) => SIEGE.has(t.name)).map(lvl),
+    },
+  };
+}
+
 // poste la candidature (une seule fois par tag et par 24 h) ; user = compte Discord du joueur, s'il est connu
 async function post(a, env, user) {
   const key = new Request("https://gravaen.cache/sent/" + a.tag.slice(1));
@@ -227,6 +280,34 @@ async function post(a, env, user) {
   return { already: false };
 }
 
+// le joueur rejoint le serveur (portée guilds.join), puis le bot lui envoie en privé le lien de sa fiche diagnostic.
+// Si le message privé est impossible (bot absent, MP fermés), le lien part dans #fiches avec sa mention.
+const GUILD = "1461806975036690596";
+async function dmFiche(a, env, user, access) {
+  const link = "https://gravaen.pages.dev/joueur.html?t=" + a.tag.slice(1);
+  const text = "Salut " + (user.global_name || user.username) + " ! Ta fiche diagnostic complète : " + link;
+  const bot = env.DISCORD_BOT_TOKEN;
+  if (bot) {
+    const H = { Authorization: "Bot " + bot, "Content-Type": "application/json" };
+    try {
+      await fetch("https://discord.com/api/guilds/" + (env.DISCORD_GUILD_ID || GUILD) + "/members/" + user.id, { method: "PUT", headers: H, body: JSON.stringify({ access_token: access }) });
+      const c = await fetch("https://discord.com/api/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: user.id }) });
+      if (c.ok) {
+        const ch = await c.json();
+        const m = await fetch("https://discord.com/api/channels/" + ch.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ content: text }) });
+        if (m.ok) return true;
+      }
+    } catch (e) {}
+  }
+  if (env.DISCORD_FICHES_WEBHOOK) {
+    try {
+      await fetch(env.DISCORD_FICHES_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: "<@" + user.id + "> ta fiche diagnostic complète : " + link, allowed_mentions: { users: [user.id] } }) });
+    } catch (e) {}
+  }
+  return false;
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -239,7 +320,7 @@ export default {
       const tag = cleanTag(url.searchParams.get("tag"));
       if (!okTag(tag)) return page("Tag invalide.");
       if (!env.DISCORD_CLIENT_ID) return page("Connexion Discord pas encore configurée.");
-      const q = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, response_type: "code", redirect_uri: callback, scope: "identify", state: tag.slice(1), prompt: "none" });
+      const q = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, response_type: "code", redirect_uri: callback, scope: "identify guilds.join", state: tag.slice(1), prompt: "none" });
       return redirect("https://discord.com/oauth2/authorize?" + q);
     }
 
@@ -259,7 +340,9 @@ export default {
         const u = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: "Bearer " + tok.access_token } });
         if (!u.ok) throw new Error("Compte Discord illisible");
         const user = await u.json();
-        await post(await player(tag, env), env, user);
+        const a = await player(tag, env);
+        await post(a, env, user);
+        await dmFiche(a, env, user, tok.access_token);   // le bot lui envoie le lien de sa fiche en message privé
         return redirect(invite);
       } catch (e) {
         return page("Oups : " + e.message + ". Reviens sur le site pour réessayer.");
@@ -275,6 +358,7 @@ export default {
     const tag = cleanTag(body.tag);
     if (!okTag(tag)) return json({ error: "Tag invalide" }, 400, origin);
     try {
+      if (body.profil) return json(await profil(tag, env), 200, origin);   // page joueur.html d'un joueur hors du clan
       const a = await player(tag, env);
       if (body.send) { const r = await post(a, env, null); return json({ ...a, sent: true, already: r.already }, 200, origin); }
       return json({ ...a, discord: !!env.DISCORD_CLIENT_ID }, 200, origin);

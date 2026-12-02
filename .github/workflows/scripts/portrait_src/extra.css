@@ -319,10 +319,10 @@ body.portrait{background:var(--cream)}
 .pw-star{width:1em;height:1em;vertical-align:-.12em;fill:var(--yellow);stroke:#E3B500;stroke-width:1.3;stroke-linejoin:round}
 .pw-star.e{fill:none;stroke:#CFC8B4;stroke-width:1.6}
 .pt-rd .st{display:flex;gap:2px;justify-content:center;font-size:16px;letter-spacing:0}
-#fiche .pt-rd.tri{background:#FEF5CF;box-shadow:inset 0 0 0 1.5px var(--yellow)}
+#fiche .pt-rd.tri{background:#FEF5CF}
 .pw-chips span{display:inline-flex;align-items:center;justify-content:center;gap:4px;color:var(--ink)!important;font-weight:600}
 .pw-chips span .pw-star{font-size:14px}
-.pw-chips .c3{background:#FEF5CF!important;box-shadow:inset 0 0 0 1.5px var(--yellow)}
+.pw-chips .c3{background:#FEF5CF!important;box-shadow:none}
 .pw-chips .c2,.pw-chips .c1,.pw-chips .c0{background:#F3EEE0!important}
 .pw-chips .c0{color:var(--soft)!important}
 .pw-three{grid-template-columns:repeat(3,minmax(0,1fr))}@media (max-width:760px){.pw-three{grid-template-columns:minmax(0,1fr)}}
