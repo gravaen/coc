@@ -1570,6 +1570,65 @@ section.s#staff>.wrap{min-width:0}
 }
 @media (max-width:400px){#clans .clan .facts dd{font-size:13px!important}#clans .clan .facts dt{font-size:10px!important}#clans .clan .facts>div{gap:4px}#clans .clan .in{padding-left:12px!important;padding-right:12px!important}}
 @media (max-width:400px){#clans .mq{display:none}}
+/* accueil : « Bienvenue », puis la barre « Calculer mon score » (ouvre la fenêtre de résultat avec le tag déjà rempli) */
+.hero-hi{margin:6px 0 18px;font-family:var(--title);font-size:clamp(38px,6vw,64px);line-height:1;color:#FFFDF5;text-align:center}
+.hero-calc{width:100%;max-width:560px;margin:0 auto}
+.hc-lbl{display:block;margin:0 0 10px;font-family:var(--body);font-size:16px;font-weight:600;color:rgba(255,253,245,.82);text-align:center}
+.hc-in{display:flex;align-items:center;gap:8px;background:#FFFDF5;padding:6px 6px 6px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.hc-ic{flex:none;width:20px;height:20px;fill:none;stroke:#8C8A80;stroke-width:2.2;stroke-linecap:round}
+.hc-in input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-family:var(--body);font-size:17px;font-weight:500;color:#212320;padding:10px 4px;text-transform:uppercase}
+.hc-in input::placeholder{text-transform:none;color:#8C8A80;font-weight:400}
+.hc-in button{flex:none;border:0;cursor:pointer;background:var(--yellow);color:#212320;font-family:var(--title);font-size:18px;padding:12px 22px;transition:filter .15s}
+.hc-in button:hover{filter:brightness(1.05)}.hc-in:focus-within{outline:3px solid var(--yellow);outline-offset:2px}
+.hc-help{margin:10px 0 0;font-size:13.5px;color:rgba(255,253,245,.6);text-align:center}
+.hero-id{margin:30px auto 0!important;max-width:34em!important;text-align:center;font-size:15px!important;line-height:1.55!important;color:rgba(255,253,245,.66)!important}
+.hero-id b{color:rgba(255,253,245,.86)}.hero-sign-i{display:block;margin-top:6px;font-size:13.5px;color:rgba(255,253,245,.5)}
+.hero-txt{display:flex;flex-direction:column;align-items:center}
+@media (max-width:760px){.hero-hi{margin:2px 0 14px}.hc-in{padding-left:12px}.hc-in input{font-size:16px}.hc-in button{font-size:16px;padding:11px 16px}.hero-id{margin-top:20px!important;font-size:14px!important}}
+.hero-id,.hero-id b,.hero-id span{font-family:var(--body)!important;letter-spacing:0!important;text-transform:none!important}.hero-id b{font-weight:600!important}
+html body #vision .hero-txt p.hero-id,html body #vision .hero-txt p.hero-id b,html body #vision .hero-txt p.hero-id span{font-family:var(--body)!important;letter-spacing:0!important;text-transform:none!important;font-variant:normal!important}
+/* accueil : bouton noir, blason et barre toujours centrés et contenus dans l'écran */
+.hc-in button{background:#212320!important;color:#FFFDF5!important}
+#vision .hero-txt{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+#vision .hero-badge{align-self:center!important;margin-left:auto!important;margin-right:auto!important}
+.hero-calc,.hc-in{box-sizing:border-box;max-width:min(560px,100%)!important;width:100%}
+.hc-in input{width:100%;min-width:0}
+.hc-in:focus-within{outline-color:#FFFDF5}
+/* « Gravaen en quelques chiffres » : 3 chiffres de toute la famille */
+.ranks.r3{grid-template-columns:repeat(3,auto)!important}
+.rk-heart{width:52px;height:52px;flex:none;fill:#E0473A;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+@media (max-width:760px){.ranks.r3{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+ .ranks.r3 .rank{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:6px!important;padding:12px 6px!important;min-height:0!important;border-left:0!important;border-top:3px solid var(--yellow)}
+ .ranks.r3 .rank img,.ranks.r3 .rk-heart{width:38px!important;height:38px;object-fit:contain}
+ .ranks.r3 .rank b{font-size:14.5px!important;line-height:1.2}.ranks.r3 .rank span{font-size:12px!important;line-height:1.25}}
+.ranks.r3 .rank{border-left:0!important;border-top:0!important}
+/* 3 chiffres : les uns sous les autres, en gros, centrés, sans fond de tuile */
+#suite .ranks.r3{display:flex!important;flex-direction:column!important;align-items:center!important;gap:22px!important;width:100%!important;max-width:none;margin-left:auto!important;margin-right:auto!important}
+#suite .ranks.r3 .rank{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:2px!important;padding:0!important;min-height:0!important;background:none!important;box-shadow:none!important;border:0!important}
+#suite .ranks.r3 .rank>div{display:flex;flex-direction:column;align-items:center}
+#suite .ranks.r3 .rank b{font-size:clamp(34px,5vw,52px)!important;line-height:1.05!important;white-space:nowrap}
+#suite .ranks.r3 .rank span{font-size:15px!important;line-height:1.3}
+#suite .ranks-date{text-align:center}
+#suite .sub-eyeb{justify-content:center;text-align:center}
+#suite .actions{display:flex;justify-content:center}
+/* preuve sociale juste sous la barre « Trouver mon clan » */
+.hero-proof{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 10px;margin:18px auto 0;max-width:560px;font-family:var(--body)!important;font-size:15px;color:rgba(255,253,245,.62);text-align:center}
+.hero-proof b{font-weight:700;color:#FFFDF5}
+.hero-proof i{font-style:normal;color:rgba(255,253,245,.35)}
+.hero-proof [hidden]{display:none}
+.clans-id{max-width:46em}.clans-id b{font-weight:600;color:var(--ink)}
+@media (max-width:760px){.hero-proof{font-size:14px;margin-top:14px}.clans-id{display:none}}
+/* bouton « remonter en haut » : apparaît dès qu'on a quitté l'écran d'accueil */
+.to-top{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;width:46px;height:46px;display:grid;place-items:center;border:0;cursor:pointer;background:#212320;color:#FFFDF5;box-shadow:0 6px 18px rgba(0,0,0,.28);opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s}
+.to-top.on{opacity:1;transform:none}
+.to-top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.to-top:hover{background:#2E302C}.to-top:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+@media (min-width:761px){.nav #links{margin-left:auto!important}}
+/* bouton « remonter » discret : blanc, flèche noire */
+.to-top{background:#FFFDF5!important;color:#212320!important;box-shadow:0 4px 14px rgba(33,35,32,.16)!important;border:1px solid rgba(33,35,32,.12)!important}
+.to-top:hover{background:#fff!important}
+/* cartes du staff sans phrase : le pied de carte reste en bas */
+.st-card .st-bl{margin-bottom:16px}
 </style>
 </head>
 <body>
@@ -1577,7 +1636,6 @@ section.s#staff>.wrap{min-width:0}
 <header class="nav">
  <div class="wrap">
   <a class="brand" href="#top" aria-label="Gravaen, retour en haut de page"><img class="brand-b" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="34" height="34" alt="" hidden><span class="brand-t">Gravaen</span></a>
-  <a class="cta open nav-cta" href="https://discord.gg/XAUWg3rnj" target="_blank" rel="noopener" data-join aria-label="Postuler sur Discord">Postuler<span class="cta-long">&nbsp;sur Discord</span></a>
   <ul id="links"><li class="nav-ind" aria-hidden="true"></li>
    <li><a href="#vision">Accueil</a></li>
    <li><a href="#clans">Clans</a></li>
@@ -1596,21 +1654,17 @@ section.s#staff>.wrap{min-width:0}
   <div class="hero-txt">
   <img class="hero-badge" data-badge="hero" src="data/blason.webp" onerror="this.onerror=null;this.style.visibility='hidden'" alt="Blason du clan Gravaen" width="512" height="512" fetchpriority="high">
   <h1 class="slogan sr-h1">Clash of Clans&nbsp;: Gravaen</h1>
-  <p class="slogan-sub hero-lede"><b>Un clan adulte, actif et organisé,</b> créé en août 2025 avec un ami. Le guerrier Gravaen répond présent en guerre, en ligue, en capitale comme en classé.</p><p class="hero-sign"><b>Clasheur</b>, chef adjoint</p>
+  <p class="hero-hi">Bienvenue</p>
+  <form class="hero-calc" id="hero-calc" autocomplete="off"><label class="hc-lbl" for="hero-tag">Trouver mon clan</label><div class="hc-in"><svg class="hc-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="hero-tag" name="tag" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="Ton tag (#…)" maxlength="14" required><button type="submit">Voir</button></div></form>
+  <p class="hero-proof"><span><b data-k="mem3">102</b> joueurs</span><i aria-hidden="true">·</i><span><b data-k="thr">HDV 7 à 19</b></span><i aria-hidden="true" data-wsep hidden>·</i><span data-wrow hidden><b data-k="wins3"></b> victoires en guerre</span></p>
   </div>
-  <a class="scroll-cue" href="#suite" aria-label="Voir la suite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+  <a class="scroll-cue" href="#clans" aria-label="Voir nos clans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
  </div>
- <div class="hero-sub" id="suite"><div class="sub-band">
-  <h2 class="eyeb sub-eyeb"><i>—</i>Gravaen en quelques chiffres</h2>
-  
-  <div class="ranks rv"><div class="rank" role="group" aria-label="HDV moyen des membres"><img loading="lazy" decoding="async" src="hdv-16.webp" alt="Hôtel de ville" width="181" height="211" data-ki="hdv" data-th="16"><div><b data-k="hdv">—</b><span>HDV moyen</span></div></div><div class="rank" role="group" aria-label="Dons de la saison"><img loading="lazy" decoding="async" src="ic-dons.webp" alt="Château de clan" width="127" height="107"><div><b data-k="don">—</b><span>Dons de la saison</span></div></div><div class="rank" role="group" aria-label="Notre ligue de clans"><img loading="lazy" decoding="async" src="ic-ligue.webp" alt="Trophée de la ligue Maître III" width="220" height="210" data-ki="war"><div><b data-k="war">Maître III</b><span>Ligue de clans</span></div></div><div class="rank" role="group" aria-label="Notre record de victoires d’affilée en guerre"><img loading="lazy" decoding="async" src="ic-serie.webp" alt="Étoile" width="80" height="80"><div><b>24 victoires</b><span>Record d’affilée en GDC</span></div></div><div class="rank" role="group" aria-label="Notre ligue de capitale"><img loading="lazy" decoding="async" src="ic-capitale.webp" alt="Badge de la ligue Champion I de la capitale de clan" width="121" height="111" data-ki="capital"><div><b data-k="cap">Champion I</b><span>Capitale</span></div></div><div class="rank" role="group" aria-label="Nos trophées"><img loading="lazy" decoding="async" src="ic-trophees.webp" alt="Trophée" width="74" height="78"><div><b data-k="tro">—</b><span>Trophées</span></div></div></div> <p class="ranks-date" data-k="date">Chiffres mis à jour en novembre 2026</p>
-  <div class="actions rv"><a class="more" href="#clans">Découvrir nos clans</a></div>
- </div></div>
 </section>
 
 <section class="s" id="clans">
  <div class="wrap">
-  <div class="head"><h2 class="eyeb"><i>—</i>Nos clans</h2></div>
+  <div class="head"><h2 class="eyeb"><i>—</i>Nos clans</h2><p class="head-desc clans-id"><b>Clan adulte, actif et organisé,</b> créé en août 2025 avec un ami. Le guerrier Gravaen répond présent en guerre, en ligue, en capitale comme en classé.</p></div>
   <div class="pseg ctabs" role="tablist" aria-label="Choisir le clan"><span class="ps-ind" aria-hidden="true"></span><button type="button" role="tab" class="ps-b" aria-selected="true" data-v="main">Gravaen 1</button><button type="button" role="tab" class="ps-b" aria-selected="false" data-v="second">Gravaen 2</button><button type="button" role="tab" class="ps-b" aria-selected="false" data-v="third">Gravaen 3</button></div>
   <div class="clans" data-show="main">
    <article class="clan"><div class="top" style="background:var(--yellow)"></div><div class="in"><img decoding="async" class="cbadge" data-badge="main" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="72" height="72" alt="Blason du clan principal" hidden><h3 class="clan-name">Gravaen 1</h3><div class="tagrow"><button class="tagid copytag" type="button" data-copy="#2C0CVRCPV" aria-label="Copier le tag #2C0CVRCPV"><span class="tt">#2C0CVRCPV</span><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg></button><span class="cwl-chip" data-c="main-cwl" hidden></span></div><dl class="facts"><div><dt>HDV<span class="mq"> requis</span></dt><dd data-c="main-th">16+</dd></div><div><dt>Ligue<span class="mq"> requise</span></dt><dd data-c="main-lg">P.E.K.K.A 22+</dd></div><div><dt data-c="main-wfl">Guerre</dt><dd data-c="main-wf">Toujours</dd></div><div data-c="main-memrow"><dt>Places libres</dt><dd data-c="main-mem">6</dd></div></dl><span class="pill" role="status" data-w="main" hidden></span><div class="crk" data-crk="main" hidden><ol class="crk-l" aria-label="Meilleurs joueurs en classé"></ol></div></div></article>
@@ -1714,6 +1768,7 @@ section.s#staff>.wrap{min-width:0}
  </div>
 </dialog>
 
+<button type="button" class="to-top" id="to-top" aria-label="Remonter en haut de la page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
 <footer><div class="wrap"><span>Gravaen · Clash of Clans</span><span>Clan principal #2C0CVRCPV · Clan secondaire #2J0UPJVQJ · Troisième clan #2C09JVY2J · <a href="https://discord.gg/XAUWg3rnj" target="_blank" rel="noopener">Discord</a></span><p class="legal">Ce contenu n’est pas officiel et n’a pas reçu le soutien de Supercell. Pour plus d’informations, veuillez consulter le règlement de Supercell sur les contenus créés par les fans : <a href="https://supercell.com/en/fan-content-policy/fr/" target="_blank" rel="noopener">supercell.com/en/fan-content-policy/fr</a>. Icônes de ligue : <a href="https://github.com/ClashKingInc/ClashKingAssets" target="_blank" rel="noopener">ClashKing</a>.</p>
 </div></footer>
 
@@ -1763,6 +1818,8 @@ secs.forEach(x=>io.observe(x));
  var majCue=function(){var r=cue.getBoundingClientRect();cue.classList.toggle('gone',r.top<navEl.getBoundingClientRect().bottom+56)};
  majCue();window.addEventListener('scroll',majCue,{passive:true});window.addEventListener('resize',majCue);
  cue.addEventListener('click',function(e){
+  /* plus de bloc de chiffres sous l'accueil : la flèche descend simplement jusqu'aux clans */
+  if(!document.querySelector('.sub-band .ranks')){e.preventDefault();var c=document.getElementById('clans');if(!c)return;var nv=(document.querySelector('.nav')||{}).offsetHeight||0;window.scrollTo({top:c.getBoundingClientRect().top+window.scrollY-nv,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}
   /* afficher tout de suite sous-titre, distinctions et boutons (sans attendre l'apparition au défilement) */
   document.querySelectorAll('.sub-band .rv').forEach(function(el){el.classList.add('in')});
   e.preventDefault();
@@ -1846,6 +1903,10 @@ secs.forEach(x=>io.observe(x));
   if(typeof d.warWins==='number'&&typeof d.warLosses==='number')put('gp',nb(d.warWins+d.warLosses+(d.warTies||0)));
   if(typeof d.warWins==='number'&&typeof d.warLosses==='number'&&d.warWins+d.warLosses>0)put('rate',Math.round(d.warWins/(d.warWins+d.warLosses)*100)+'\u00a0%');
   if(typeof d.warWins==='number'&&typeof d.warLosses==='number'&&d.warWins+d.warLosses>0)put('ratio','Ratio V/D : '+Math.round(d.warWins/(d.warWins+d.warLosses)*100)+'\u00a0%');
+  /* chiffres de la famille : les 3 clans réunis */
+  if(typeof d.membersAll==='number'&&d.membersAll>0)put('mem3',nb(d.membersAll));
+  if(typeof d.warWinsAll==='number'&&d.warWinsAll>0){put('wins3',nb(d.warWinsAll));document.querySelectorAll('[data-wrow],[data-wsep]').forEach(function(n){n.hidden=false})}
+  if(d.thRange&&d.thRange.length===2)put('thr','HDV '+d.thRange[0]+' à '+d.thRange[1]);
   card('main',(d.clans||{}).main);card('second',(d.clans||{}).second);card('third',(d.clans||{}).third);
   (function(){var hb=document.querySelector('.hero-badge'),src=((d.clans||{}).main||{}).badge||ic.badge||d.badgeUrl;if(hb&&src&&!(hb.complete&&hb.naturalWidth)){var im=new Image();im.onload=function(){hb.src=src;hb.style.visibility=''};im.src=src}})();
   ['main','second','third'].forEach(function(k){var im=document.querySelector('.cbadge[data-badge="'+k+'"]'),c=(d.clans||{})[k]||{},src=c.badgeLocal||c.badge||(k==='main'?(ic.badge||d.badgeUrl):null);
@@ -2070,7 +2131,7 @@ secs.forEach(x=>io.observe(x));
 })();
 </script>
 <script>
-(function(){var r=document.documentElement,hs=document.querySelector('.hero-sub'),t=false;if(!hs)return;
+(function(){var r=document.documentElement,hs=document.querySelector('.hero-sub')||document.getElementById('clans'),t=false;if(!hs)return;
  function u(){r.classList.toggle('past-hero',hs.getBoundingClientRect().top<innerHeight*.6)}
  u();addEventListener('scroll',function(){if(t)return;t=true;requestAnimationFrame(function(){t=false;u()})},{passive:true});addEventListener('resize',u)})();
 </script>
@@ -2214,10 +2275,51 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
    else if(k0){TRAIT[k0]=(TRAIT[k0]||0)+1;txt=pick(H[k0])}
    else txt=pick(H.org);
    var href='joueur.html?t='+encodeURIComponent(String(p._t||'').replace('#',''));
-   return '<article class="st-card'+(chef?' chef':'')+'" role="listitem"><h3 class="st-name">'+esc(p.n)+'</h3>'+'<p class="st-grade">'+(chef?'Chef':'Chef adjoint')+'</p>'+(function(){var b=badges(p);return b.length?'<ul class="st-bl">'+b.map(function(k){return '<li><span class="bdg b-'+k+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+B[k][1]+'"/></svg></span>'+B[k][0]+'</li>'}).join('')+'</ul>':''})()+'<p class="st-txt">'+txt+'</p><a class="st-foot" href="'+href+'"><span>Profil</span><span class="st-ar" aria-hidden="true">→</span></a></article>'}).join('');
+   return '<article class="st-card'+(chef?' chef':'')+'" role="listitem"><h3 class="st-name">'+esc(p.n)+'</h3>'+'<p class="st-grade">'+(chef?'Chef':'Chef adjoint')+'</p>'+(function(){var b=badges(p);return b.length?'<ul class="st-bl">'+b.map(function(k){return '<li><span class="bdg b-'+k+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+B[k][1]+'"/></svg></span>'+B[k][0]+'</li>'}).join('')+'</ul>':''})()+'<a class="st-foot" href="'+href+'"><span>Profil</span><span class="st-ar" aria-hidden="true">→</span></a></article>'}).join('');
   box.tabIndex=0;box.setAttribute('aria-label','Membres du staff, faire défiler pour tout voir');
  }).catch(function(){box.closest('section').hidden=true});
 })();
+</script>
+<script>
+try{
+/* « Calculer mon score » de l'accueil : ouvre la fenêtre Postuler et lance le calcul avec le tag tapé */
+(function(){var f=document.getElementById('hero-calc');if(!f)return;
+ /* un membre de nos clans qui tape son tag arrive sur son profil (la fiche que le staff voit) ; les autres, sur la fenêtre Postuler */
+ var norm=function(t){t=String(t||'').toUpperCase().replace(/O/g,'0').replace(/[^#0-9A-Z]/g,'');return t.charAt(0)==='#'?t:'#'+t};
+ f.addEventListener('submit',function(e){e.preventDefault();var raw=(document.getElementById('hero-tag').value||'').trim();if(!raw)return;var tg=norm(raw);
+  fetch('data/players.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
+   if(d&&d.players&&d.players[tg]){try{location.href='joueur.html?t='+encodeURIComponent(tg.replace('#',''));return}catch(_){}}
+   go(raw)})});
+ function go(t){var b=document.querySelector('[data-join]');if(b)b.click();setTimeout(function(){var i=document.getElementById('join-tag'),jf=document.getElementById('join-form');if(!i||!jf)return;i.value=t;if(jf.requestSubmit)jf.requestSubmit();else jf.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}))},60)}})();
+
+}catch(_){}
+</script>
+<script>
+try{
+/* retour depuis un profil : on revient exactement où on était (classement, staff…), une fois les listes remplies.
+   On mémorise le lien cliqué et sa position à l'écran : même si la page bouge en se remplissant, on le remet au même endroit. */
+(function(){
+ var absT=function(el){var y=0;while(el){y+=el.offsetTop;el=el.offsetParent}return y};  /* position réelle, sans les animations d'apparition */
+ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="joueur.html"]');if(a){try{sessionStorage.setItem('gv-back',JSON.stringify({h:a.getAttribute('href'),c:a.className,top:Math.round(absT(a)-scrollY),y:Math.round(scrollY),t:Date.now()}))}catch(_){}}},true);
+ var raw=null;try{raw=sessionStorage.getItem('gv-back')}catch(_){}
+ if(!raw)return;
+ var nav=((performance.getEntriesByType&&performance.getEntriesByType('navigation')[0])||{}).type,o;try{o=JSON.parse(raw)}catch(_){return}
+ if(nav!=='back_forward'||!o||Date.now()-o.t>3*3600e3)return;
+ try{history.scrollRestoration='manual'}catch(_){}
+ var find=function(){var L=document.querySelectorAll('a[href="'+o.h+'"]');for(var i=0;i<L.length;i++){if(L[i].className===o.c)return L[i]}return L[0]||null};
+ var put=function(){var a=find();if(a)scrollTo(0,Math.max(0,absT(a)-o.top));else scrollTo(0,o.y)};
+ var n=0,user=false;['wheel','touchstart','keydown'].forEach(function(ev){addEventListener(ev,function(){user=true},{once:true,passive:true})});
+ (function wait(){var ok=find()&&document.querySelector('[data-pod="saison"] li')&&document.querySelector('[data-crk] li');
+  if(ok||n>50){put();[300,800,1600].forEach(function(t){setTimeout(function(){if(!user)put()},t)});try{sessionStorage.removeItem('gv-back')}catch(_){}return}n++;setTimeout(wait,80)})();
+})();
+
+}catch(_){}
+</script>
+<script>
+try{(function(){var b=document.getElementById('to-top'),h=document.getElementById('clans');if(!b||!h)return;b.hidden=false;var t=false;
+ function u(){b.classList.toggle('on',h.getBoundingClientRect().top<innerHeight*.5);b.tabIndex=b.classList.contains('on')?0:-1}
+ u();addEventListener('scroll',function(){if(t)return;t=true;requestAnimationFrame(function(){t=false;u()})},{passive:true});
+ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})})})()}catch(_){}
 </script>
 </body>
 </html>

@@ -226,6 +226,12 @@ for k_ in ("main", "second", "third"):
             data["clans"][k_]["badgeLocal"] = p_
 # total des joueurs des trois clans (affiché sur le site)
 data["membersAll"] = sum((x or {}).get("members") or 0 for x in (clan, clan2, clan3))
+# victoires en guerre des trois clans, et fourchette d'HDV de la famille (HDV minimum demandé → HDV le plus haut chez nous)
+data["warWinsAll"] = sum((x or {}).get("warWins") or 0 for x in (clan, clan2, clan3))
+_req = [x.get("requiredTownhallLevel") for x in (clan, clan2, clan3) if x and x.get("requiredTownhallLevel")]
+_ths = [m.get("townHallLevel") for x in (clan, clan2, clan3) if x for m in x.get("memberList") or [] if m.get("townHallLevel")]
+if _req and _ths:
+    data["thRange"] = [min(_req), max(_ths)]
 
 def side(x):
     x = x or {}

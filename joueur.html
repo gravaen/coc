@@ -1570,6 +1570,65 @@ section.s#staff>.wrap{min-width:0}
 }
 @media (max-width:400px){#clans .clan .facts dd{font-size:13px!important}#clans .clan .facts dt{font-size:10px!important}#clans .clan .facts>div{gap:4px}#clans .clan .in{padding-left:12px!important;padding-right:12px!important}}
 @media (max-width:400px){#clans .mq{display:none}}
+/* accueil : « Bienvenue », puis la barre « Calculer mon score » (ouvre la fenêtre de résultat avec le tag déjà rempli) */
+.hero-hi{margin:6px 0 18px;font-family:var(--title);font-size:clamp(38px,6vw,64px);line-height:1;color:#FFFDF5;text-align:center}
+.hero-calc{width:100%;max-width:560px;margin:0 auto}
+.hc-lbl{display:block;margin:0 0 10px;font-family:var(--body);font-size:16px;font-weight:600;color:rgba(255,253,245,.82);text-align:center}
+.hc-in{display:flex;align-items:center;gap:8px;background:#FFFDF5;padding:6px 6px 6px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.hc-ic{flex:none;width:20px;height:20px;fill:none;stroke:#8C8A80;stroke-width:2.2;stroke-linecap:round}
+.hc-in input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-family:var(--body);font-size:17px;font-weight:500;color:#212320;padding:10px 4px;text-transform:uppercase}
+.hc-in input::placeholder{text-transform:none;color:#8C8A80;font-weight:400}
+.hc-in button{flex:none;border:0;cursor:pointer;background:var(--yellow);color:#212320;font-family:var(--title);font-size:18px;padding:12px 22px;transition:filter .15s}
+.hc-in button:hover{filter:brightness(1.05)}.hc-in:focus-within{outline:3px solid var(--yellow);outline-offset:2px}
+.hc-help{margin:10px 0 0;font-size:13.5px;color:rgba(255,253,245,.6);text-align:center}
+.hero-id{margin:30px auto 0!important;max-width:34em!important;text-align:center;font-size:15px!important;line-height:1.55!important;color:rgba(255,253,245,.66)!important}
+.hero-id b{color:rgba(255,253,245,.86)}.hero-sign-i{display:block;margin-top:6px;font-size:13.5px;color:rgba(255,253,245,.5)}
+.hero-txt{display:flex;flex-direction:column;align-items:center}
+@media (max-width:760px){.hero-hi{margin:2px 0 14px}.hc-in{padding-left:12px}.hc-in input{font-size:16px}.hc-in button{font-size:16px;padding:11px 16px}.hero-id{margin-top:20px!important;font-size:14px!important}}
+.hero-id,.hero-id b,.hero-id span{font-family:var(--body)!important;letter-spacing:0!important;text-transform:none!important}.hero-id b{font-weight:600!important}
+html body #vision .hero-txt p.hero-id,html body #vision .hero-txt p.hero-id b,html body #vision .hero-txt p.hero-id span{font-family:var(--body)!important;letter-spacing:0!important;text-transform:none!important;font-variant:normal!important}
+/* accueil : bouton noir, blason et barre toujours centrés et contenus dans l'écran */
+.hc-in button{background:#212320!important;color:#FFFDF5!important}
+#vision .hero-txt{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+#vision .hero-badge{align-self:center!important;margin-left:auto!important;margin-right:auto!important}
+.hero-calc,.hc-in{box-sizing:border-box;max-width:min(560px,100%)!important;width:100%}
+.hc-in input{width:100%;min-width:0}
+.hc-in:focus-within{outline-color:#FFFDF5}
+/* « Gravaen en quelques chiffres » : 3 chiffres de toute la famille */
+.ranks.r3{grid-template-columns:repeat(3,auto)!important}
+.rk-heart{width:52px;height:52px;flex:none;fill:#E0473A;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+@media (max-width:760px){.ranks.r3{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+ .ranks.r3 .rank{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:6px!important;padding:12px 6px!important;min-height:0!important;border-left:0!important;border-top:3px solid var(--yellow)}
+ .ranks.r3 .rank img,.ranks.r3 .rk-heart{width:38px!important;height:38px;object-fit:contain}
+ .ranks.r3 .rank b{font-size:14.5px!important;line-height:1.2}.ranks.r3 .rank span{font-size:12px!important;line-height:1.25}}
+.ranks.r3 .rank{border-left:0!important;border-top:0!important}
+/* 3 chiffres : les uns sous les autres, en gros, centrés, sans fond de tuile */
+#suite .ranks.r3{display:flex!important;flex-direction:column!important;align-items:center!important;gap:22px!important;width:100%!important;max-width:none;margin-left:auto!important;margin-right:auto!important}
+#suite .ranks.r3 .rank{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:2px!important;padding:0!important;min-height:0!important;background:none!important;box-shadow:none!important;border:0!important}
+#suite .ranks.r3 .rank>div{display:flex;flex-direction:column;align-items:center}
+#suite .ranks.r3 .rank b{font-size:clamp(34px,5vw,52px)!important;line-height:1.05!important;white-space:nowrap}
+#suite .ranks.r3 .rank span{font-size:15px!important;line-height:1.3}
+#suite .ranks-date{text-align:center}
+#suite .sub-eyeb{justify-content:center;text-align:center}
+#suite .actions{display:flex;justify-content:center}
+/* preuve sociale juste sous la barre « Trouver mon clan » */
+.hero-proof{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 10px;margin:18px auto 0;max-width:560px;font-family:var(--body)!important;font-size:15px;color:rgba(255,253,245,.62);text-align:center}
+.hero-proof b{font-weight:700;color:#FFFDF5}
+.hero-proof i{font-style:normal;color:rgba(255,253,245,.35)}
+.hero-proof [hidden]{display:none}
+.clans-id{max-width:46em}.clans-id b{font-weight:600;color:var(--ink)}
+@media (max-width:760px){.hero-proof{font-size:14px;margin-top:14px}.clans-id{display:none}}
+/* bouton « remonter en haut » : apparaît dès qu'on a quitté l'écran d'accueil */
+.to-top{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;width:46px;height:46px;display:grid;place-items:center;border:0;cursor:pointer;background:#212320;color:#FFFDF5;box-shadow:0 6px 18px rgba(0,0,0,.28);opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s}
+.to-top.on{opacity:1;transform:none}
+.to-top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.to-top:hover{background:#2E302C}.to-top:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+@media (min-width:761px){.nav #links{margin-left:auto!important}}
+/* bouton « remonter » discret : blanc, flèche noire */
+.to-top{background:#FFFDF5!important;color:#212320!important;box-shadow:0 4px 14px rgba(33,35,32,.16)!important;border:1px solid rgba(33,35,32,.12)!important}
+.to-top:hover{background:#fff!important}
+/* cartes du staff sans phrase : le pied de carte reste en bas */
+.st-card .st-bl{margin-bottom:16px}
 /* ===== portrait d'un membre du staff (joueur.html) : mêmes composants que la page d'accueil ===== */
 .pt-back{display:inline-block;margin:0 0 16px;font-weight:600;font-size:15px;color:var(--soft);text-decoration:none}
 .pt-back:hover{color:var(--ink)}
@@ -1905,7 +1964,6 @@ body.portrait{background:var(--cream)}
 <header class="nav">
  <div class="wrap">
   <a class="brand" href="./" aria-label="Gravaen, page d’accueil"><img class="brand-b" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" width="34" height="34" alt="" hidden><span class="brand-t">Gravaen</span></a>
-  <a class="cta open nav-cta" href="https://discord.gg/XAUWg3rnj" target="_blank" rel="noopener" data-join aria-label="Postuler sur Discord">Postuler<span class="cta-long">&nbsp;sur Discord</span></a>
   <ul id="links"><li class="nav-ind" aria-hidden="true"></li>
    <li><a href="./#vision">Accueil</a></li>
    <li><a href="./#clans">Clans</a></li>
@@ -2022,6 +2080,8 @@ Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetc
  h+='<div class="pw-p" data-p="armee" hidden>'+(T.length?'<div class="pw-ctl">'+tabs('sa',T.map(function(x){var l=A[x[0]];return [x[0],x[1]+' '+l.filter(function(u){return u[1]>=u[2]}).length+'/'+l.length]}),T[0][0])+'</div><div class="pw"><div id="army"></div></div>':'<div class="pw"><p class="pt-empty">L’armée s’affichera au prochain relevé.</p></div>')+'</div>';
  h+='</div></section>';
  root.innerHTML=h;
+ /* « ← Le staff / Le classement » : retour en arrière quand on vient de l'accueil, pour retrouver l'endroit exact */
+ document.querySelectorAll('.pt-back').forEach(function(b){b.addEventListener('click',function(e){try{var r=new URL(document.referrer);if(r.origin===location.origin&&/\/(index\.html)?$/.test(r.pathname)&&history.length>1){e.preventDefault();history.back()}}catch(_){}})});
  document.querySelectorAll('.copytag').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy,s=b.querySelector('.tt');var ok=function(){s.textContent='Copié';setTimeout(function(){s.textContent=t},1400)};if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,function(){});})});
  /* onglets de la page, retenus dans l'adresse (#guerre…) */
  function go(id,push){if(!PG.some(function(x){return x[0]===id}))id='apercu';document.querySelectorAll('.pw-nav button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.p===id)});document.querySelectorAll('.pw-p').forEach(function(x){x.hidden=x.dataset.p!==id});if(push)try{history.replaceState(null,'',location.pathname+location.search+(id==='apercu'?'':'#'+id))}catch(e){}window.dispatchEvent(new Event('resize'))}

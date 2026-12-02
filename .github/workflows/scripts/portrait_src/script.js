@@ -93,6 +93,8 @@ Promise.all(['data/fiches.json','data/players.json'].map(function(u){return fetc
  h+='<div class="pw-p" data-p="armee" hidden>'+(T.length?'<div class="pw-ctl">'+tabs('sa',T.map(function(x){var l=A[x[0]];return [x[0],x[1]+' '+l.filter(function(u){return u[1]>=u[2]}).length+'/'+l.length]}),T[0][0])+'</div><div class="pw"><div id="army"></div></div>':'<div class="pw"><p class="pt-empty">L’armée s’affichera au prochain relevé.</p></div>')+'</div>';
  h+='</div></section>';
  root.innerHTML=h;
+ /* « ← Le staff / Le classement » : retour en arrière quand on vient de l'accueil, pour retrouver l'endroit exact */
+ document.querySelectorAll('.pt-back').forEach(function(b){b.addEventListener('click',function(e){try{var r=new URL(document.referrer);if(r.origin===location.origin&&/\/(index\.html)?$/.test(r.pathname)&&history.length>1){e.preventDefault();history.back()}}catch(_){}})});
  document.querySelectorAll('.copytag').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.copy,s=b.querySelector('.tt');var ok=function(){s.textContent='Copié';setTimeout(function(){s.textContent=t},1400)};if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,function(){});})});
  /* onglets de la page, retenus dans l'adresse (#guerre…) */
  function go(id,push){if(!PG.some(function(x){return x[0]===id}))id='apercu';document.querySelectorAll('.pw-nav button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.p===id)});document.querySelectorAll('.pw-p').forEach(function(x){x.hidden=x.dataset.p!==id});if(push)try{history.replaceState(null,'',location.pathname+location.search+(id==='apercu'?'':'#'+id))}catch(e){}window.dispatchEvent(new Event('resize'))}
