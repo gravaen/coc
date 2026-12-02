@@ -81,8 +81,8 @@ const ordre = (side) => (side.members || []).slice().sort((a, b) => a.mapPositio
 function message(m, o, fermé) {
   const res = o.res, mvp = o.mvp;
   const e = {
-    title: "⚔️ " + m.nomClan + " contre " + m.adversaire + " · manche " + m.manche, color: JAUNE,
-    description: fermé ? "**Paris fermés** : la bataille a commencé." : "Paris ouverts jusqu'au début de la bataille, <t:" + m.fin + ":R>.",
+    title: "⚔️ Manche " + m.manche + " · " + m.nomClan + " contre " + m.adversaire, color: JAUNE,
+    description: fermé ? "**Paris fermés** : la bataille de la manche " + m.manche + " a commencé." : "Paris ouverts jusqu'à la bataille de cette manche, **<t:" + m.fin + ":F>** (<t:" + m.fin + ":R>).",
     fields: [
       { name: "Résultat de la manche", value: "Victoire de " + m.nomClan + " · **" + fmt(res.v) + "**\nDéfaite · **" + fmt(res.d) + "**", inline: true },
       { name: "Meilleur attaquant de " + m.nomClan, value: mvp.slice(0, 5).map((x) => x.name + " · **" + fmt(x.c) + "**").join("\n") + (mvp.length > 5 ? "\n… et les autres dans le menu" : "") },
@@ -140,8 +140,8 @@ async function clanCron(env, tag, nomClan, hp) {
     const o = JSON.parse(m.options);
     const info = { id: m.id.replace(/:res$/, ""), nomClan, adversaire: m.adversaire, manche: m.manche, fin: +m.fin_prep };
     // message encore ouvert écrit par une ancienne version : on le remet à jour une fois (ex. sans « Étoiles attendues »)
-    if (w.state === "preparation" && m.etat === "ouvert" && o.v !== 2) {
-      o.v = 2;
+    if (w.state === "preparation" && m.etat === "ouvert" && o.v !== 3) {
+      o.v = 3;
       if (await discord(env, "PATCH", "/channels/" + env.PARIS_CHANNEL_ID + "/messages/" + m.message_id, message(info, o, false)))
         await env.DB.prepare("UPDATE marches SET options=? WHERE id IN (?,?)").bind(JSON.stringify(o), info.id + ":res", info.id + ":mvp").run();
     }
@@ -171,7 +171,7 @@ async function clanCron(env, tag, nomClan, hp) {
         const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hp[x.tag] != null ? hp[x.tag] : hNous[x.tag] }));
         const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hEux[x.tag] }));
         const c = cotes(nous, eux);
-        const o = { res: c, mvp: c.mvp, v: 2 };
+        const o = { res: c, mvp: c.mvp, v: 3 };
         const info = { id, nomClan, adversaire: them.name, manche: last.i + 1, fin: unix(w.startTime) };
         const msg = await discord(env, "POST", "/channels/" + env.PARIS_CHANNEL_ID + "/messages", message(info, o, false));
         if (!msg) return;
