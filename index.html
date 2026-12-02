@@ -1700,15 +1700,8 @@ html body #vision .hero-txt p.hero-id,html body #vision .hero-txt p.hero-id b,ht
 
 <section class="s strat" id="strategie" aria-labelledby="strat-title">
  <div class="wrap">
-  <div class="sub-head"><h3 class="sub-t" id="strat-title">La stratégie</h3><p class="sub-desc">Chacun joue à son niveau, sans pénaliser les plus faibles, pour gagner un maximum de guerres.</p></div>
-  <div class="ladder">
-   <div class="step"><div class="top" style="background:var(--line)"></div><div class="lv">Préparation&nbsp;: renforts</div><p>Châteaux remplis par les chefs</p></div>
-   <div class="step"><div class="top" style="background:#FBE794"></div><div class="lv">1<sup>re</sup> attaque&nbsp;: miroir</div><p>Le village de ton rang, pas la suggestion du jeu</p></div>
-   <div class="step"><div class="top" style="background:var(--yellow)"></div><div class="lv">2<sup>e</sup> attaque&nbsp;: rattrapage</div><p>Rattraper une attaque ratée, selon les chefs</p></div>
-   <div class="step"><div class="top" style="background:#C79A00"></div><div class="lv">6 dernières heures&nbsp;: nettoyage</div><p>Villages non attaqués, puis étoiles manquantes</p></div>
-  </div>
+  <div class="sub-head"><h3 class="sub-t" id="strat-title">Les 4 règles d’or</h3></div>
   <div class="regles">
-   <h3 class="rg-t">Les 4 règles d’or</h3>
    <div class="ladder rg-grid">
     <div class="step"><div class="top"></div><div class="lv">Attaques&nbsp;: deux, toujours</div><p>Un oubli = un avertissement</p></div>
     <div class="step"><div class="top"></div><div class="lv">Compo&nbsp;: prête</div><p>Camps, sorts, héros</p></div>
@@ -1747,7 +1740,7 @@ html body #vision .hero-txt p.hero-id,html body #vision .hero-txt p.hero-id b,ht
 
 <section class="join" id="rejoindre">
  <div class="wrap">
-  <div><h2>Prêt à rejoindre Gravaen ?</h2><p>Un clan <b>adulte</b>, <b>actif</b> et <b>très organisé</b> t’attend.</p><p class="jn-proof" data-proof hidden></p><div class="jn-auto"><h3>Un Discord orienté action</h3><p>On a automatisé le reste pour qu’on passe plus de temps à jouer ensemble. Tu progresses, tu gagnes du temps.</p><ul><li><b>Ton score tout de suite, ta fiche diagnostic complète</b>&nbsp;: tes points à travailler</li><li><b>Les dernières compos et bases méta arrivent toutes seules</b>, avec vidéo et lien vers le jeu</li><li><b>Plus jamais d’attaque oubliée</b>&nbsp;: un rappel 6&nbsp;h avant la fin de chaque guerre</li><li><b>Tes exploits à l’honneur</b> après chaque guerre</li></ul></div><p class="jn-act"><a class="cta open" href="https://discord.gg/XAUWg3rnj" target="_blank" rel="noopener" data-join>Voir mon score</a><span class="jn-note">Entre ton tag&nbsp;: ton profil est analysé en direct. Je te réponds en moins de 24&nbsp;h.</span></p></div>
+  <div><h2>Prêt à rejoindre Gravaen ?</h2><p>Un clan <b>adulte</b>, <b>actif</b> et <b>très organisé</b> t’attend.</p><p class="jn-proof" data-proof hidden></p><div class="jn-auto"><h3>Un Discord orienté action</h3><p>Moins de gestion, plus de jeu.</p><ul><li><b>Ton score tout de suite</b>, puis ta fiche diagnostic complète en arrivant</li><li><b>Les dernières compos et bases méta arrivent toutes seules</b>, avec vidéo et lien vers le jeu</li><li><b>Plus jamais d’attaque oubliée</b>&nbsp;: un rappel 6&nbsp;h avant la fin de chaque guerre</li><li><b>Tes exploits à l’honneur</b> après chaque guerre</li></ul></div><p class="jn-act"><a class="cta open" href="https://discord.gg/XAUWg3rnj" target="_blank" rel="noopener" data-join>Voir mon score</a><span class="jn-note">Entre ton tag&nbsp;: ton profil est analysé en direct. Je te réponds en moins de 24&nbsp;h.</span></p></div>
  </div>
 </section>
 </main>
@@ -2232,7 +2225,7 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
   /* une seule carte par personne : les comptes secondaires (« Fred 2 », « Losscho 3.0 », « panaone mini »…) sont regroupés avec le compte principal */
   var who=function(n){var w=String(n||'').toLowerCase().replace(/[^a-z0-9à-ÿ\s.]/g,' ').trim().split(/\s+/);while(w.length>1&&/^(\d+(\.\d+)?|mini|max|alt|bis)$/.test(w[w.length-1]))w.pop();return w.join(' ').replace(/\d+$/,'')||String(n)};
   var ALT={'#LQ882L02C':1,'#R2G2R2UQP':1};  /* comptes secondaires de membres du staff (Liam = Losscho, Ezio) : pas de carte à eux */
-  all=all.filter(function(p){return !ALT[p._t]});
+  all=all.filter(function(p){return !ALT[p._t]&&!/(^|[^a-z])(liam|ezio)([^a-z]|$)/i.test(String(p.n||''))});
   var by={};all.forEach(function(p){var k=who(p.n),o=by[k];if(!o||(p.th||0)>(o.th||0)||((p.th||0)===(o.th||0)&&(p.score||0)>(o.score||0)))by[k]=p;if(p.role==='leader')by[k]._chef=1;if(o&&o._chef)by[k]._chef=1});
   var st=Object.values(by).sort(function(a,b){var A=a.role==='leader'||a._chef,B2=b.role==='leader'||b._chef;return (A?0:1)-(B2?0:1)||(b.score||0)-(a.score||0)});
   if(!st.length){box.closest('section').hidden=true;return}
@@ -2320,6 +2313,9 @@ try{(function(){var b=document.getElementById('to-top'),h=document.getElementByI
  function u(){b.classList.toggle('on',h.getBoundingClientRect().top<innerHeight*.5);b.tabIndex=b.classList.contains('on')?0:-1}
  u();addEventListener('scroll',function(){if(t)return;t=true;requestAnimationFrame(function(){t=false;u()})},{passive:true});
  b.addEventListener('click',function(){window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})})})()}catch(_){}
+</script>
+<script>/* compteur anonyme des visites de l'accueil (une par session, aucune donnée personnelle) */
+(function(){try{if(sessionStorage.getItem('gv-v'))return;sessionStorage.setItem('gv-v','1')}catch(e){}try{var b=JSON.stringify({stat:'visite'}),u='https://gravaen-candidature.gravaen-coc.workers.dev/';if(!(navigator.sendBeacon&&navigator.sendBeacon(u,new Blob([b],{type:'text/plain'}))))fetch(u,{method:'POST',body:b,keepalive:true}).catch(function(){})}catch(e){}})();
 </script>
 </body>
 </html>

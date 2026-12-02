@@ -283,9 +283,21 @@ async function post(a, env, user) {
 // le joueur rejoint le serveur (portée guilds.join), puis le bot lui envoie en privé le lien de sa fiche diagnostic.
 // Si le message privé est impossible (bot absent, MP fermés), le lien part dans #fiches avec sa mention.
 const GUILD = "1461806975036690596";
+// déroulé d'une guerre (n'est plus sur le site) et les règles d'or du site
+const GUERRE = {
+  title: "Avant ta première guerre", color: 0xf8c801,
+  description: "Chacun joue à son niveau, sans pénaliser les plus faibles, pour gagner un maximum de guerres.",
+  fields: [
+    { name: "Préparation : renforts", value: "Châteaux remplis par les chefs" },
+    { name: "1re attaque : miroir", value: "Le village de ton rang, pas la suggestion du jeu" },
+    { name: "2e attaque : rattrapage", value: "Rattraper une attaque ratée, selon les chefs" },
+    { name: "6 dernières heures : nettoyage", value: "Villages non attaqués, puis étoiles manquantes" },
+    { name: "Les 4 règles d’or", value: "**Attaques : deux, toujours** · Un oubli = un avertissement\n**Compo : prête** · Camps, sorts, héros\n**Cibles : pas de vol** · Échanges d’un commun accord\n**Butin : interdit** · Pas de test ni d’attaque butin, sauf feu vert des chefs en fin de guerre" },
+  ],
+};
 async function dmFiche(a, env, user, access) {
   const link = "https://gravaen.pages.dev/joueur.html?t=" + a.tag.slice(1);
-  const text = "Salut " + (user.global_name || user.username) + " ! Ta fiche diagnostic complète : " + link;
+  const text = "Salut " + (user.global_name || user.username) + " ! Découvre ta fiche diagnostic complète : " + link;
   const bot = env.DISCORD_BOT_TOKEN;
   if (bot) {
     const H = { Authorization: "Bot " + bot, "Content-Type": "application/json" };
@@ -294,31 +306,65 @@ async function dmFiche(a, env, user, access) {
       const c = await fetch("https://discord.com/api/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: user.id }) });
       if (c.ok) {
         const ch = await c.json();
-        const m = await fetch("https://discord.com/api/channels/" + ch.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ content: text }) });
-        if (m.ok) return true;
+        const send = (b) => fetch("https://discord.com/api/channels/" + ch.id + "/messages", { method: "POST", headers: H, body: JSON.stringify(b) });
+        const m = await send({ content: text });
+        if (m.ok) {
+          await send({ embeds: [GUERRE] });      // puis la stratégie et les règles d'or, pour sa première guerre
+          return true;
+        }
       }
     } catch (e) {}
   }
   if (env.DISCORD_FICHES_WEBHOOK) {
     try {
       await fetch(env.DISCORD_FICHES_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: "<@" + user.id + "> ta fiche diagnostic complète : " + link, allowed_mentions: { users: [user.id] } }) });
+        body: JSON.stringify({ content: "<@" + user.id + "> découvre ta fiche diagnostic complète : " + link, allowed_mentions: { users: [user.id] } }) });
     } catch (e) {}
   }
   return false;
 }
 
+// compteurs anonymes du parcours (aucun tag ni pseudo) : un nombre par jour et par étape, dans le KV « STATS »
+const ETAPES = [["visite", "Visites de l'accueil"], ["tag", "Tags testés"], ["envoi", "Clics sur « Envoyer »"], ["discord", "Comptes Discord confirmés"], ["mp", "MP de la fiche reçus"]];
+async function compte(env, k) {
+  if (!env.STATS || !ETAPES.some((e) => e[0] === k)) return;
+  const key = new Date().toISOString().slice(0, 10) + ":" + k;
+  try { await env.STATS.put(key, String((+(await env.STATS.get(key)) || 0) + 1), { expirationTtl: 400 * 86400 }); } catch (e) {}
+}
+async function stats(env) {
+  const jours = [];
+  for (let i = 0; i < 30; i++) jours.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+  const v = {};
+  await Promise.all(jours.flatMap((j) => ETAPES.map(async ([k]) => { v[j + ":" + k] = +(await env.STATS.get(j + ":" + k)) || 0; })));
+  const tot = (k, n) => jours.slice(0, n).reduce((a, j) => a + v[j + ":" + k], 0);
+  const pc = (a, b) => (b ? Math.round(a / b * 100) + " %" : "—");
+  const bloc = (n, t) => '<h2>' + t + '</h2><table><tr><th>Étape</th><th>Nombre</th><th>Passage depuis l\'étape d\'avant</th></tr>' +
+    ETAPES.map(([k, l], i) => '<tr><td>' + l + '</td><td>' + tot(k, n) + '</td><td>' + (i ? pc(tot(k, n), tot(ETAPES[i - 1][0], n)) : "") + '</td></tr>').join("") + '</table>';
+  const det = '<h2>Jour par jour</h2><div class="x"><table><tr><th>Jour</th>' + ETAPES.map((e) => '<th>' + e[1] + '</th>').join("") + '</tr>' +
+    jours.map((j) => '<tr><td>' + j.slice(8, 10) + "/" + j.slice(5, 7) + '</td>' + ETAPES.map(([k]) => '<td>' + v[j + ":" + k] + '</td>').join("") + '</tr>').join("") + '</table></div>';
+  return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Gravaen · parcours</title><style>body{font:15px/1.45 system-ui,sans-serif;background:#F8F0DA;color:#212320;margin:0;padding:20px max(16px,4vw)}h1{font-size:22px}h2{font-size:16px;margin:26px 0 8px}table{border-collapse:collapse;background:#fff;min-width:100%}th,td{border:1px solid #E5DDC6;padding:7px 10px;text-align:left}th{font-size:12.5px;color:#5C5D56}.x{overflow-x:auto}</style><h1>Parcours des candidats</h1><p>Compteurs anonymes : aucun tag ni pseudo n\'est enregistré.</p>' + bloc(7, "7 derniers jours") + bloc(30, "30 derniers jours") + det,
+    { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+    const tally = (k) => { try { ctx.waitUntil(compte(env, k)); } catch (e) {} };
     const url = new URL(req.url);
     const origin = req.headers.get("Origin") || "*";
     const callback = url.origin + "/callback";
     const invite = env.DISCORD_INVITE || "https://discord.gg/XAUWg3rnj";
 
     // 1) « Envoyer avec Discord » : on part sur la page d'accord de Discord (le tag voyage dans « state »)
+    // tableau des compteurs, protégé par la clé STATS_KEY
+    if (req.method === "GET" && url.pathname === "/stats") {
+      if (!env.STATS || !env.STATS_KEY || url.searchParams.get("cle") !== env.STATS_KEY) return page("Accès refusé.");
+      return stats(env);
+    }
+
     if (req.method === "GET" && url.pathname === "/auth") {
       const tag = cleanTag(url.searchParams.get("tag"));
       if (!okTag(tag)) return page("Tag invalide.");
+      tally("envoi");
       if (!env.DISCORD_CLIENT_ID) return page("Connexion Discord pas encore configurée.");
       const q = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, response_type: "code", redirect_uri: callback, scope: "identify guilds.join", state: tag.slice(1), prompt: "none" });
       return redirect("https://discord.com/oauth2/authorize?" + q);
@@ -342,7 +388,8 @@ export default {
         const user = await u.json();
         const a = await player(tag, env);
         await post(a, env, user);
-        await dmFiche(a, env, user, tok.access_token);   // le bot lui envoie le lien de sa fiche en message privé
+        tally("discord");
+        if (await dmFiche(a, env, user, tok.access_token)) tally("mp");   // le bot lui envoie le lien de sa fiche en message privé
         return redirect(invite);
       } catch (e) {
         return page("Oups : " + e.message + ". Reviens sur le site pour réessayer.");
@@ -355,12 +402,14 @@ export default {
     // 3) le site demande le résumé du joueur (send=false), ou l'envoi sans Discord (send=true)
     let body;
     try { body = await req.json(); } catch { return json({ error: "Requête invalide" }, 400, origin); }
+    if (body.stat === "visite") { tally("visite"); return json({ ok: true }, 200, origin); }   // visite de l'accueil (une par session)
     const tag = cleanTag(body.tag);
     if (!okTag(tag)) return json({ error: "Tag invalide" }, 400, origin);
     try {
       if (body.profil) return json(await profil(tag, env), 200, origin);   // page joueur.html d'un joueur hors du clan
       const a = await player(tag, env);
-      if (body.send) { const r = await post(a, env, null); return json({ ...a, sent: true, already: r.already }, 200, origin); }
+      if (body.send) { const r = await post(a, env, null); tally("envoi"); return json({ ...a, sent: true, already: r.already }, 200, origin); }
+      tally("tag");
       return json({ ...a, discord: !!env.DISCORD_CLIENT_ID }, 200, origin);
     } catch (e) {
       return json({ error: e.message }, e.code || 502, origin);

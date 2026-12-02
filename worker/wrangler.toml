@@ -5,3 +5,8 @@ compatibility_date = "2024-11-01"
 workers_dev = true
 # garde les variables créées dans le tableau de bord Cloudflare (les secrets ne sont jamais effacés)
 keep_vars = true
+
+# compteurs anonymes du parcours des candidats (page /stats)
+[[kv_namespaces]]
+binding = "STATS"
+id = "95727f4ee83246c4952600a8d3a46410"
