@@ -4,6 +4,7 @@
 // - /interactions : boutons et menus Discord (parier, mon solde, classement).
 // Variables : DB (base D1 « gravaen-paris »), DISCORD_BOT_TOKEN, DISCORD_PUBLIC_KEY, PARIS_CHANNEL_ID, COC_TOKEN.
 
+import { AVATAR } from "./grigou.js";
 const COC = "https://cocproxy.royaleapi.dev/v1";
 const DAPI = "https://discord.com/api/v10";
 export const CLANS = [["#2C0CVRCPV", "Gravaen 1"], ["#2J0UPJVQJ", "Gravaen 2"], ["#2C09JVY2J", "Gravaen 3"]];
@@ -90,6 +91,38 @@ async function discord(env, method, path, body) {
 const unix = (t) => { const m = String(t || "").match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000 : 0; };
 const ordre = (side) => (side.members || []).slice().sort((a, b) => a.mapPosition - b.mapPosition);
 
+
+// ---------- Grigou : les paris sont postés par un webhook du bot (nom et image à part), les boutons restent reliés à l'appli ----------
+const NOM_PARIS = "Bookmaker Gobelin";
+async function hook(env) {
+  const r = await env.DB.prepare("SELECT v FROM reglages WHERE k='webhook'").first();
+  if (r) return JSON.parse(r.v);
+  const h = await discord(env, "POST", "/channels/" + env.PARIS_CHANNEL_ID + "/webhooks", { name: NOM_PARIS, avatar: AVATAR });
+  if (!h || !h.token) return null;   // permission « Gérer les webhooks » absente : on poste avec le bot
+  const v = { id: h.id, token: h.token };
+  await env.DB.prepare("INSERT OR REPLACE INTO reglages (k, v) VALUES ('webhook', ?)").bind(JSON.stringify(v)).run();
+  return v;
+}
+async function poster(env, body, salon) {   // renvoie { id, wh } ou null
+  if (!salon) {
+    const h = await hook(env);
+    if (h) {
+      const r = await fetch(DAPI + "/webhooks/" + h.id + "/" + h.token + "?wait=true&with_components=true", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (r.ok) return { id: (await r.json()).id, wh: 1 };
+      if (r.status === 404) await env.DB.prepare("DELETE FROM reglages WHERE k='webhook'").run();   // webhook supprimé : recréé au prochain passage
+    }
+  }
+  const m = await discord(env, "POST", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages", body);
+  return m ? { id: m.id, wh: 0 } : null;
+}
+async function modifier(env, messageId, o, body, salon) {
+  if (o && o.wh && !salon) {
+    const h = await hook(env);
+    if (h) { const r = await fetch(DAPI + "/webhooks/" + h.id + "/" + h.token + "/messages/" + messageId + "?with_components=true", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.ok ? {} : null; }
+  }
+  return discord(env, "PATCH", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages/" + messageId, body);
+}
+
 // ---------- messages ----------
 function message(m, o, fermé) {
   const res = o.res, mvp = o.mvp;
@@ -156,12 +189,12 @@ async function clanCron(env, tag, nomClan, hp) {
     // message encore ouvert écrit par une ancienne version : on le remet à jour une fois (ex. sans « Étoiles attendues »)
     if (w.state === "preparation" && m.etat === "ouvert" && o.v !== 4) {
       o.v = 4;
-      if (await discord(env, "PATCH", "/channels/" + env.PARIS_CHANNEL_ID + "/messages/" + m.message_id, message(info, o, false)))
+      if (await modifier(env, m.message_id, o, message(info, o, false)))
         await env.DB.prepare("UPDATE marches SET options=? WHERE id IN (?,?)").bind(JSON.stringify(o), info.id + ":res", info.id + ":mvp").run();
     }
     if (w.state === "inWar" && m.etat === "ouvert") {
       await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
-      await discord(env, "PATCH", "/channels/" + env.PARIS_CHANNEL_ID + "/messages/" + m.message_id, message(info, o, true));
+      await modifier(env, m.message_id, o, message(info, o, true));
     } else if (w.state === "warEnded") {
       const l = await regler(env, info, w, tag, o, m.message_id);
       if (l) bilans.push([l, m.saison]);
@@ -195,8 +228,9 @@ async function ouvrir(env, g, saison, tag, nomClan, hp) {
         const c = cotes(nous, eux);
         const o = { res: c, mvp: c.mvp, v: 4 };
         const info = { id, nomClan, adversaire: them.name, manche: last.i + 1, fin: unix(w.startTime) };
-        const msg = await discord(env, "POST", "/channels/" + env.PARIS_CHANNEL_ID + "/messages", message(info, o, false));
+        const msg = await poster(env, message(info, o, false));
         if (!msg) return;
+        o.wh = msg.wh;
         const ins = "INSERT INTO marches (id, saison, clan, manche, war_tag, type, etat, options, adversaire, message_id, fin_prep) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
         await env.DB.batch([
           env.DB.prepare(ins).bind(id + ":res", saison, tag, last.i + 1, wt, "res", "ouvert", JSON.stringify(o), them.name, msg.id, String(info.fin)),
@@ -236,7 +270,7 @@ async function regler(env, info, w, tag, o, messageId, salon) {
   for (let i = 0; i < q.length; i += 50) await env.DB.batch(q.slice(i, i + 50));
   const msg = message(info, o, true);
   msg.embeds[0].description = "**" + resultat + "**\nMeilleur attaquant : **" + (noms.join(", ") || "—") + "**\n" + bets.length + " pari" + (bets.length > 1 ? "s" : "") + ", " + gagnants + " gagnant" + (gagnants > 1 ? "s" : "") + ".";
-  await discord(env, "PATCH", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages/" + messageId, msg);
+  await modifier(env, messageId, o, msg, salon);
   if (!bets.length) return null;
   // bilan public : gains nets par parieur sur la manche (gains − mises), les 3 meilleurs, sans ping
   const net = {};
@@ -262,7 +296,7 @@ async function bilan(env, lignes, saison, tag, salon) {
   if (lead) lignes.push("🏆 En tête : " + lead.nom + " · " + lead.solde.toLocaleString("fr-FR") + " jetons");
   const next = await env.DB.prepare("SELECT manche, fin_prep FROM marches WHERE saison=? AND clan=? AND type='res' AND etat='ouvert' ORDER BY manche DESC LIMIT 1").bind(saison, tag).first();
   if (next) lignes.push("🎲 Paris de la manche " + next.manche + " ouverts jusqu'à " + dateFr(+next.fin_prep));
-  await discord(env, "POST", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages", { content: lignes.join("\n"), allowed_mentions: { parse: [] } });
+  await poster(env, { content: lignes.join("\n"), allowed_mentions: { parse: [] } }, salon);
 }
 
 async function finLigue(env, saison) {
@@ -274,7 +308,7 @@ async function finLigue(env, saison) {
   const top = (await env.DB.prepare("SELECT j.*, (SELECT COUNT(*) FROM paris p JOIN marches m ON m.id=p.marche WHERE p.joueur=j.id AND m.saison=j.saison AND p.gain>p.mise) AS gagnes, (SELECT MIN(p.ts) FROM paris p JOIN marches m ON m.id=p.marche WHERE p.joueur=j.id AND m.saison=j.saison) AS premier FROM joueurs j WHERE j.saison=? AND j.paris>=? ORDER BY j.solde DESC, gagnes DESC, premier ASC LIMIT 10").bind(saison, MIN_PARIS_CLASSEMENT).all()).results || [];
   await env.DB.prepare("INSERT INTO marches (id, saison, type, etat) VALUES (?,?,'fin','regle')").bind(k, saison).run();
   if (!top.length) return;
-  await discord(env, "POST", "/channels/" + env.PARIS_CHANNEL_ID + "/messages", {
+  await poster(env, {
     content: "🏆 <@" + top[0].id + "> remporte les paris de la ligue !\nLe **bonus de ligue** revient au mieux classé des membres de Gravaen 1 ou 2.",
     allowed_mentions: { users: [top[0].id] },
     embeds: [{ title: "Classement final des paris · ligue " + saison, color: JAUNE, description: top.map((j, i) => (i + 1) + ". <@" + j.id + "> · **" + j.solde.toLocaleString("fr-FR") + "** jetons").join("\n"), footer: { text: "Au moins " + MIN_PARIS_CLASSEMENT + " paris pour être classé · " + PIED } }],
