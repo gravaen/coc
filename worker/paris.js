@@ -147,6 +147,7 @@ async function clanCron(env, tag, nomClan, hp) {
   const saison = g && g.season;
   // 1) marchés existants : fermer au début de la bataille, payer à la fin
   const ouverts = (await env.DB.prepare("SELECT * FROM marches WHERE clan=? AND etat!='regle' AND type='res'").bind(tag).all()).results || [];
+  const bilans = [];
   for (const m of ouverts) {
     const w = await coc(env, "/clanwarleagues/wars/" + encodeURIComponent(m.war_tag));
     if (!w) continue;
@@ -162,9 +163,17 @@ async function clanCron(env, tag, nomClan, hp) {
       await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
       await discord(env, "PATCH", "/channels/" + env.PARIS_CHANNEL_ID + "/messages/" + m.message_id, message(info, o, true));
     } else if (w.state === "warEnded") {
-      await regler(env, info, w, tag, o, m.message_id);
+      const l = await regler(env, info, w, tag, o, m.message_id);
+      if (l) bilans.push([l, m.saison]);
     }
   }
+  try { await ouvrir(env, g, saison, tag, nomClan, hp); } catch (e) { console.log("ouverture " + nomClan + " : " + e.message); }
+  for (const [l, sa] of bilans) await bilan(env, l, sa, tag);
+  // 3) fin de la ligue : classement final, une seule fois
+  if (g && saison && g.state === "ended") await finLigue(env, saison);
+}
+
+async function ouvrir(env, g, saison, tag, nomClan, hp) {
   if (!g || !saison) return;
   // 2) nouvelle manche en préparation : on ouvre les paris
   const rounds = (g.rounds || []).map((r, i) => ({ i, tags: (r.warTags || []).filter((t) => t && t !== "#0") })).filter((r) => r.tags.length);
@@ -197,8 +206,6 @@ async function clanCron(env, tag, nomClan, hp) {
       }
     }
   }
-  // 3) fin de la ligue : classement final, une seule fois
-  if (g.state === "ended") await finLigue(env, saison);
 }
 
 async function regler(env, info, w, tag, o, messageId, salon) {
@@ -230,6 +237,32 @@ async function regler(env, info, w, tag, o, messageId, salon) {
   const msg = message(info, o, true);
   msg.embeds[0].description = "**" + resultat + "**\nMeilleur attaquant : **" + (noms.join(", ") || "—") + "**\n" + bets.length + " pari" + (bets.length > 1 ? "s" : "") + ", " + gagnants + " gagnant" + (gagnants > 1 ? "s" : "") + ".";
   await discord(env, "PATCH", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages/" + messageId, msg);
+  if (!bets.length) return null;
+  // bilan public : gains nets par parieur sur la manche (gains − mises), les 3 meilleurs, sans ping
+  const net = {};
+  for (const b of bets) {
+    const res = b.marche.endsWith(":res");
+    const ok = res ? (nul ? null : (b.option === "v") === gagne) : best.includes(b.option);
+    const gain = ok === null ? b.mise : ok ? Math.round(b.mise * b.cote / (res ? 1 : best.length)) : 0;
+    net[b.joueur] = (net[b.joueur] || 0) + gain - b.mise;
+  }
+  const ids = Object.keys(net), top = ids.filter((k) => net[k] > 0).sort((a, b) => net[b] - net[a]).slice(0, 3);
+  const nomDe = async (id) => ((await env.DB.prepare("SELECT nom FROM joueurs WHERE id=?").bind(id).first()) || {}).nom || "?";
+  const lignes = ["🎯 **Manche " + info.manche + " terminée** · " + (nul ? "Égalité parfaite" : (gagne ? "Victoire" : "Défaite") + " de " + info.nomClan) + ", " + us.stars + "★ à " + them.stars + "★"];
+  const nG = ids.filter((k) => net[k] > 0).length;
+  if (ids.length >= 5) lignes.push(ids.length + " parieurs, " + nG + " gagnant" + (nG > 1 ? "s" : ""));
+  if (top.length) lignes.push((top.length > 1 ? "Meilleurs gains : " : "Meilleur gain : ") + (await Promise.all(top.map(async (k) => (await nomDe(k)) + " +" + net[k].toLocaleString("fr-FR")))).join(" · "));
+  else lignes.push("Personne n'a vu juste cette fois !");
+  return lignes;
+}
+
+// bilan posté après l'ouverture de la manche suivante, pour finir sur le prochain rendez-vous
+async function bilan(env, lignes, saison, tag, salon) {
+  const lead = await env.DB.prepare("SELECT nom, solde FROM joueurs WHERE saison=? AND paris>0 ORDER BY solde DESC LIMIT 1").bind(saison).first();
+  if (lead) lignes.push("🏆 En tête : " + lead.nom + " · " + lead.solde.toLocaleString("fr-FR") + " jetons");
+  const next = await env.DB.prepare("SELECT manche, fin_prep FROM marches WHERE saison=? AND clan=? AND type='res' AND etat='ouvert' ORDER BY manche DESC LIMIT 1").bind(saison, tag).first();
+  if (next) lignes.push("🎲 Paris de la manche " + next.manche + " ouverts jusqu'à " + dateFr(+next.fin_prep));
+  await discord(env, "POST", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages", { content: lignes.join("\n"), allowed_mentions: { parse: [] } });
 }
 
 async function finLigue(env, saison) {
@@ -334,7 +367,8 @@ export async function test(env, url) {
     const o = JSON.parse(m.options);
     const best = o.mvp[0];
     const w = { state: "warEnded", clan: { tag: "#T", stars: 38, destructionPercentage: 92, members: o.mvp.map((x) => ({ tag: x.tag, name: x.name, attacks: [{ stars: x.tag === best.tag ? 3 : 2, destructionPercentage: x.tag === best.tag ? 100 : 80 }] })) }, opponent: { tag: "#O", stars: 33, destructionPercentage: 85 } };
-    await regler(env, { ...info, fin: +m.fin_prep }, w, "#T", o, m.message_id, ch.id);
+    const l = await regler(env, { ...info, fin: +m.fin_prep }, w, "#T", o, m.message_id, ch.id);
+    if (l) await bilan(env, l, "test", "#2C0CVRCPV", ch.id);
     return "Manche de test réglée : regarde le message dans tes MP.";
   }
   if (m) return "Une manche de test est déjà ouverte dans tes MP. Ajoute &fin=1 pour la régler, ou &reset=1 pour tout effacer.";
