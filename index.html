@@ -2192,9 +2192,25 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
     org:['Il veille sur le clan en coulisses','Garant de l’organisation du clan','L’organisateur discret de Gravaen','Il garde le cap quand ça tangue']};
    var hs=function(x){var h=0;for(var i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))>>>0;return h},h0=hs(String(p.n));
    var pick=function(L){for(var i=0;i<L.length;i++){var c=L[(h0+i)%L.length];if(!USED[c]){USED[c]=1;return c}}return L[h0%L.length]};
+   /* profil tracé : quand plusieurs qualités se combinent, une phrase qui décrit le type de joueur (pas une addition) */
+   var DUO={'cwl+gdc':['Le guerrier complet : en guerre comme en Ligue, on peut tout lui confier','Le pilier de nos guerres, du premier jour de ligue à la dernière attaque'],
+    'cap+cwl':['Le compétiteur fiable des grands rendez-vous, en Ligue comme en raid','Toujours là quand le clan joue gros, en Ligue comme le week-end'],
+    'cwl+rk':['Le compétiteur pur : il vise haut en classé et ne lâche rien en Ligue','Un vrai compétiteur, qui tire le clan vers le haut partout où il joue'],
+    'cwl+don':['Fiable en Ligue et généreux avec l’équipe : le coéquipier idéal','Il gagne ses manches et équipe les autres pour gagner les leurs'],
+    'cap+gdc':['Le moteur du clan, de la guerre aux raids du week-end','Infatigable : la guerre en semaine, les raids le week-end'],
+    'gdc+rk':['L’attaquant du clan : redoutable en guerre comme en classé','Un attaquant de haut niveau, qui montre l’exemple à chaque combat'],
+    'don+gdc':['Il attaque fort et s’assure que les autres le puissent aussi','Le soldat dévoué : en première ligne et toujours prêt à renforcer'],
+    'cap+rk':['Ambitieux et constant, du classé aux raids du week-end','Il joue pour lui et pour le clan, sans jamais avoir à choisir'],
+    'cap+don':['Le cœur généreux du clan : renforts, raids, toujours là pour les autres','Il donne sans compter, en troupes comme en raids'],
+    'don+rk':['Il joue haut et n’oublie jamais d’aider les autres à monter','Ambitieux mais généreux : il tire tout le monde vers le haut']};
+   var TRI=['Le joueur complet, présent sur tous les fronts','On peut le mettre partout : il répond présent sur tous les tableaux','Un profil rare : fort partout, et toujours au service du clan'];
    var rs=Object.keys(rk).filter(function(k){return H[k]}).sort(function(a,b){return rk[a]-rk[b]});
-   var k0=rs.filter(function(k){return (TRAIT[k]||0)<2})[0]||rs[0];
-   if((p.brank!=null?p.brank:p.rank)===1)txt=pick(H.champ);
+   var pod=badges(p).filter(function(k){return H[k]});   /* ses qualités marquantes : exactement celles de ses badges affichés */
+   /* sans badge : son meilleur point fort (au plus deux cartes sur le même) ; avec un seul badge : toujours celui-là */
+   var k0=pod.length===1?pod[0]:(rs.filter(function(k){return (TRAIT[k]||0)<2})[0]||rs[0]);
+   if((p.brank!=null?p.brank:p.rank)===1)txt=pick(pod.length>=3?TRI.concat(H.champ):H.champ);
+   else if(pod.length>=3)txt=pick(TRI);
+   else if(pod.length===2)txt=pick(DUO[pod.slice().sort().join('+')]||H[pod[0]]);
    else if(k0){TRAIT[k0]=(TRAIT[k0]||0)+1;txt=pick(H[k0])}
    else txt=pick(H.org);
    var href='joueur.html?t='+encodeURIComponent(String(p._t||'').replace('#',''));
