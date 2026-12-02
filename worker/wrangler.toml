@@ -10,3 +10,16 @@ keep_vars = true
 [[kv_namespaces]]
 binding = "STATS"
 id = "95727f4ee83246c4952600a8d3a46410"
+
+# paris de la Ligue de clans (jetons fictifs)
+[[d1_databases]]
+binding = "DB"
+database_name = "gravaen-paris"
+database_id = "88222526-7fbb-4730-a304-fac363e18d43"
+
+# interrupteur des paris dans le salon : "0" = coupés (seul le lien de test marche), "1" = actifs
+[vars]
+PARIS_ACTIF = "0"
+
+[triggers]
+crons = ["*/10 * * * *"]

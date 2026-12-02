@@ -1,3 +1,4 @@
+import { cron as parisCron, interactions as parisInteractions, test as parisTest } from "./paris.js";
 // Gravaen · candidature express (Cloudflare Worker)
 // Le site envoie { tag, send } en POST.
 //   send=false : calcule et renvoie le résumé du joueur (rien n'est posté).
@@ -355,6 +356,15 @@ export default {
     const invite = env.DISCORD_INVITE || "https://discord.gg/XAUWg3rnj";
 
     // 1) « Envoyer avec Discord » : on part sur la page d'accord de Discord (le tag voyage dans « state »)
+    // paris de la ligue : boutons et menus Discord
+    if (req.method === "POST" && url.pathname === "/interactions") return parisInteractions(req, env);
+
+    // test des paris en MP, protégé par la clé STATS_KEY
+    if (req.method === "GET" && url.pathname === "/test-paris") {
+      if (!env.STATS_KEY || url.searchParams.get("cle") !== env.STATS_KEY) return page("Accès refusé.");
+      return page(await parisTest(env, url));
+    }
+
     // tableau des compteurs, protégé par la clé STATS_KEY
     if (req.method === "GET" && url.pathname === "/stats") {
       if (!env.STATS || !env.STATS_KEY || url.searchParams.get("cle") !== env.STATS_KEY) return page("Accès refusé.");
@@ -414,5 +424,9 @@ export default {
     } catch (e) {
       return json({ error: e.message }, e.code || 502, origin);
     }
+  },
+  // toutes les 10 min : ouverture, fermeture et paiement des paris de la ligue
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(parisCron(env));
   },
 };

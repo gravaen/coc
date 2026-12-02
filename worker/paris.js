@@ -1,0 +1,319 @@
+// Paris de la Ligue de clans (jetons fictifs, sans argent réel) pour les 3 clans Gravaen.
+// - toutes les 10 min (cron) : ouvre les paris d'une manche dès la préparation, les ferme au début de la bataille,
+//   paie à la fin de la guerre et publie le classement final de la ligue ;
+// - /interactions : boutons et menus Discord (parier, mon solde, classement).
+// Variables : DB (base D1 « gravaen-paris »), DISCORD_BOT_TOKEN, DISCORD_PUBLIC_KEY, PARIS_CHANNEL_ID, COC_TOKEN.
+
+const COC = "https://cocproxy.royaleapi.dev/v1";
+const DAPI = "https://discord.com/api/v10";
+export const CLANS = [["#2C0CVRCPV", "Gravaen 1"], ["#2J0UPJVQJ", "Gravaen 2"], ["#2C09JVY2J", "Gravaen 3"]];
+const ACTIFS = ["#2C0CVRCPV"];   // paris sur Gravaen 1 seulement pour commencer (ajouter un tag ici pour un autre clan)
+const DEPART = 1000;       // jetons de départ à chaque ligue
+const MISE_MIN = 10;
+const MARGE_RES = 0.06;    // marge de la banque sur les cotes « résultat »
+const MARGE_MVP = 0.10;    // et sur « meilleur attaquant »
+const MIN_PARIS_CLASSEMENT = 5; // pour gagner la ligue, il faut avoir parié au moins 5 fois
+const PIED = "Jetons fictifs, sans argent réel · réservé aux 18 ans et plus";
+const JAUNE = 0xf8c801;
+
+// ---------- cotes ----------
+// étoiles attendues d'une attaque selon l'écart d'HDV (attaquant − défenseur) et la progression de ses héros (0 à 1)
+export function etoiles(ecart, hp) {
+  const base = ecart >= 2 ? 2.9 : ecart === 1 ? 2.7 : ecart === 0 ? 2.2 : ecart === -1 ? 1.3 : 0.6;
+  return Math.max(0, Math.min(3, base + ((hp == null ? 0.85 : hp) - 0.85) * 1.2));
+}
+function phi(x) { // loi normale cumulée
+  const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x / 2);
+  return x >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+}
+const cote = (p, marge, max) => Math.max(1.05, Math.min(max, Math.round(100 / (p * (1 + marge))) / 100));
+export const fmt = (c) => c.toFixed(2).replace(".", ",");
+
+// nous et eux : listes triées par position sur la carte, [{tag, name, th, hp}]
+export function cotes(nous, eux) {
+  const n = Math.min(nous.length, eux.length);
+  let eN = 0, eE = 0;
+  const att = [];
+  for (let i = 0; i < n; i++) {
+    const a = nous[i], d = eux[i];
+    const x = etoiles(a.th - d.th, a.hp);
+    eN += x; eE += etoiles(d.th - a.th, null);
+    att.push({ tag: a.tag, name: a.name, th: a.th, s: x + 0.6 * ((a.hp == null ? 0.85 : a.hp) - 0.85) });
+  }
+  const sigma = Math.sqrt(2 * n * 0.8) || 1;
+  const pV = Math.min(0.97, Math.max(0.03, phi((eN - eE) / sigma)));
+  // meilleur attaquant : plus il fait d'étoiles attendues, plus il a de chances (les égalités à 3 étoiles se jouent au %)
+  const w = att.map((x) => Math.exp(x.s / 0.25)), W = w.reduce((s, x) => s + x, 0);
+  const mvp = att.map((x, i) => ({ tag: x.tag, name: x.name, th: x.th, p: w[i] / W, c: cote(w[i] / W, MARGE_MVP, 30) }))
+    .sort((a, b) => b.p - a.p).slice(0, 25);
+  return { attendu: [Math.round(eN), Math.round(eE)], pV, v: cote(pV, MARGE_RES, 15), d: cote(1 - pV, MARGE_RES, 15), mvp };
+}
+
+// ---------- outils ----------
+async function coc(env, path) {
+  const r = await fetch(COC + path, { headers: { Authorization: "Bearer " + env.COC_TOKEN } });
+  if (!r.ok) return null;
+  return r.json();
+}
+async function discord(env, method, path, body) {
+  const r = await fetch(DAPI + path, { method, headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  return r.ok ? (r.status === 204 ? {} : r.json()) : null;
+}
+const unix = (t) => { const m = String(t || "").match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000 : 0; };
+const ordre = (side) => (side.members || []).slice().sort((a, b) => a.mapPosition - b.mapPosition);
+
+// ---------- messages ----------
+function message(m, o, fermé) {
+  const res = o.res, mvp = o.mvp;
+  const e = {
+    title: "⚔️ " + m.nomClan + " contre " + m.adversaire + " · manche " + m.manche, color: JAUNE,
+    description: fermé ? "**Paris fermés** : la bataille a commencé." : "Paris ouverts jusqu'au début de la bataille, <t:" + m.fin + ":R>.",
+    fields: [
+      { name: "Résultat de la manche", value: "Victoire de " + m.nomClan + " · **" + fmt(res.v) + "**\nDéfaite · **" + fmt(res.d) + "**", inline: true },
+      { name: "Étoiles attendues", value: res.attendu[0] + " à " + res.attendu[1], inline: true },
+      { name: "Meilleur attaquant de " + m.nomClan, value: mvp.slice(0, 5).map((x) => x.name + " · **" + fmt(x.c) + "**").join("\n") + (mvp.length > 5 ? "\n… et les autres dans le menu" : "") },
+    ],
+    footer: { text: PIED },
+  };
+  const comps = fermé ? [] : [
+    { type: 1, components: [
+      { type: 2, style: 3, label: "Victoire · " + fmt(res.v), custom_id: "p|" + m.id + ":res|v" },
+      { type: 2, style: 4, label: "Défaite · " + fmt(res.d), custom_id: "p|" + m.id + ":res|d" },
+    ] },
+    { type: 1, components: [{ type: 3, custom_id: "s|" + m.id + ":mvp", placeholder: "Parier sur le meilleur attaquant", options: mvp.map((x) => ({ label: (x.name + " · " + fmt(x.c)).slice(0, 100), description: "HDV " + x.th, value: x.tag })) }] },
+    { type: 1, components: [
+      { type: 2, style: 2, label: "Mon solde", custom_id: "solde" },
+      { type: 2, style: 2, label: "Classement", custom_id: "classement" },
+    ] },
+  ];
+  return { embeds: [e], components: comps };
+}
+
+// ---------- base ----------
+async function joueur(env, id, nom, saison) {
+  let j = await env.DB.prepare("SELECT * FROM joueurs WHERE id=?").bind(id).first();
+  if (!j) {
+    await env.DB.prepare("INSERT INTO joueurs (id, nom, saison, solde, paris) VALUES (?,?,?,?,0)").bind(id, nom, saison, DEPART).run();
+    return { id, nom, saison, solde: DEPART, paris: 0 };
+  }
+  if (j.saison !== saison) { // nouvelle ligue : tout le monde repart à égalité
+    await env.DB.prepare("UPDATE joueurs SET saison=?, solde=?, paris=0, nom=? WHERE id=?").bind(saison, DEPART, nom, id).run();
+    return { id, nom, saison, solde: DEPART, paris: 0 };
+  }
+  if (nom && j.nom !== nom) await env.DB.prepare("UPDATE joueurs SET nom=? WHERE id=?").bind(nom, id).run();
+  return j;
+}
+const saisonCourante = async (env) => (await env.DB.prepare("SELECT saison FROM marches WHERE saison!='test' ORDER BY saison DESC LIMIT 1").first() || {}).saison || new Date().toISOString().slice(0, 7);
+
+// ---------- cron ----------
+export async function cron(env) {
+  if (env.PARIS_ACTIF !== "1" || !env.DB || !env.DISCORD_BOT_TOKEN || !env.PARIS_CHANNEL_ID) return;   // interrupteur dans wrangler.toml
+  let hp = {};
+  try { const p = await (await fetch("https://gravaen.pages.dev/data/players.json")).json(); for (const t in p.players || {}) hp[t] = p.players[t].hp; } catch (e) {}
+  for (const [tag, nomClan] of CLANS.filter((c) => ACTIFS.includes(c[0]))) {
+    try { await clanCron(env, tag, nomClan, hp); } catch (e) { console.log("paris " + nomClan + " : " + e.message); }
+  }
+}
+
+async function clanCron(env, tag, nomClan, hp) {
+  const g = await coc(env, "/clans/" + encodeURIComponent(tag) + "/currentwar/leaguegroup");
+  const saison = g && g.season;
+  // 1) marchés existants : fermer au début de la bataille, payer à la fin
+  const ouverts = (await env.DB.prepare("SELECT * FROM marches WHERE clan=? AND etat!='regle' AND type='res'").bind(tag).all()).results || [];
+  for (const m of ouverts) {
+    const w = await coc(env, "/clanwarleagues/wars/" + encodeURIComponent(m.war_tag));
+    if (!w) continue;
+    const o = JSON.parse(m.options);
+    const info = { id: m.id.replace(/:res$/, ""), nomClan, adversaire: m.adversaire, manche: m.manche, fin: +m.fin_prep };
+    if (w.state === "inWar" && m.etat === "ouvert") {
+      await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
+      await discord(env, "PATCH", "/channels/" + env.PARIS_CHANNEL_ID + "/messages/" + m.message_id, message(info, o, true));
+    } else if (w.state === "warEnded") {
+      await regler(env, info, w, tag, o, m.message_id);
+    }
+  }
+  if (!g || !saison) return;
+  // 2) nouvelle manche en préparation : on ouvre les paris
+  const rounds = (g.rounds || []).map((r, i) => ({ i, tags: (r.warTags || []).filter((t) => t && t !== "#0") })).filter((r) => r.tags.length);
+  const last = rounds[rounds.length - 1];
+  if (last) {
+    const id = saison + ":" + tag + ":" + (last.i + 1);
+    const deja = await env.DB.prepare("SELECT id FROM marches WHERE id=?").bind(id + ":res").first();
+    if (!deja) {
+      for (const wt of last.tags) {
+        const w = await coc(env, "/clanwarleagues/wars/" + encodeURIComponent(wt));
+        if (!w || (w.clan.tag !== tag && w.opponent.tag !== tag)) continue;
+        if (w.state !== "preparation") break;   // déjà commencée : trop tard pour parier
+        const us = w.clan.tag === tag ? w.clan : w.opponent, them = w.clan.tag === tag ? w.opponent : w.clan;
+        const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hp[x.tag] }));
+        const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: null }));
+        const c = cotes(nous, eux);
+        const o = { res: c, mvp: c.mvp };
+        const info = { id, nomClan, adversaire: them.name, manche: last.i + 1, fin: unix(w.startTime) };
+        const msg = await discord(env, "POST", "/channels/" + env.PARIS_CHANNEL_ID + "/messages", message(info, o, false));
+        if (!msg) return;
+        const ins = "INSERT INTO marches (id, saison, clan, manche, war_tag, type, etat, options, adversaire, message_id, fin_prep) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
+        await env.DB.batch([
+          env.DB.prepare(ins).bind(id + ":res", saison, tag, last.i + 1, wt, "res", "ouvert", JSON.stringify(o), them.name, msg.id, String(info.fin)),
+          env.DB.prepare(ins).bind(id + ":mvp", saison, tag, last.i + 1, wt, "mvp", "ouvert", JSON.stringify(o), them.name, msg.id, String(info.fin)),
+        ]);
+        break;
+      }
+    }
+  }
+  // 3) fin de la ligue : classement final, une seule fois
+  if (g.state === "ended") await finLigue(env, saison);
+}
+
+async function regler(env, info, w, tag, o, messageId, salon) {
+  const us = w.clan.tag === tag ? w.clan : w.opponent, them = w.clan.tag === tag ? w.opponent : w.clan;
+  const gagne = us.stars > them.stars || (us.stars === them.stars && us.destructionPercentage > them.destructionPercentage);
+  const nul = us.stars === them.stars && us.destructionPercentage === them.destructionPercentage;
+  // meilleur attaquant : le plus d'étoiles, puis la plus forte destruction (les ex aequo gagnent tous)
+  let best = [], bk = -1;
+  for (const x of us.members || []) for (const a of x.attacks || []) {
+    const k = a.stars * 1000 + a.destructionPercentage;
+    if (k > bk) { bk = k; best = [x.tag]; } else if (k === bk && !best.includes(x.tag)) best.push(x.tag);
+  }
+  const bets = (await env.DB.prepare("SELECT * FROM paris WHERE marche IN (?,?) AND gain IS NULL").bind(info.id + ":res", info.id + ":mvp").all()).results || [];
+  const q = [];
+  let gagnants = 0;
+  for (const b of bets) {
+    const res = b.marche.endsWith(":res");
+    const ok = res ? (nul ? null : (b.option === "v") === gagne) : best.includes(b.option);
+    // égalité parfaite : mise rendue ; meilleurs attaquants ex aequo : gain partagé (règle du « dead heat » des bookmakers)
+    const gain = ok === null ? b.mise : ok ? Math.round(b.mise * b.cote / (res ? 1 : best.length)) : 0;
+    if (ok) gagnants++;
+    q.push(env.DB.prepare("UPDATE paris SET gain=? WHERE id=?").bind(gain, b.id));
+    if (gain) q.push(env.DB.prepare("UPDATE joueurs SET solde=solde+? WHERE id=?").bind(gain, b.joueur));
+  }
+  const noms = best.map((t) => ((us.members || []).find((x) => x.tag === t) || {}).name).filter(Boolean);
+  const resultat = (nul ? "Égalité parfaite" : gagne ? "Victoire de " + info.nomClan : "Défaite de " + info.nomClan) + " · " + us.stars + "★ à " + them.stars + "★";
+  q.push(env.DB.prepare("UPDATE marches SET etat='regle', resultat=? WHERE id IN (?,?)").bind(JSON.stringify({ resultat, best: noms }), info.id + ":res", info.id + ":mvp"));
+  for (let i = 0; i < q.length; i += 50) await env.DB.batch(q.slice(i, i + 50));
+  const msg = message(info, o, true);
+  msg.embeds[0].description = "**" + resultat + "**\nMeilleur attaquant : **" + (noms.join(", ") || "—") + "**\n" + bets.length + " pari" + (bets.length > 1 ? "s" : "") + ", " + gagnants + " gagnant" + (gagnants > 1 ? "s" : "") + ".";
+  await discord(env, "PATCH", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages/" + messageId, msg);
+}
+
+async function finLigue(env, saison) {
+  const k = "fin:" + saison;
+  if (await env.DB.prepare("SELECT id FROM marches WHERE id=?").bind(k).first()) return;
+  const restants = await env.DB.prepare("SELECT COUNT(*) n FROM marches WHERE saison=? AND type='res' AND etat!='regle'").bind(saison).first();
+  if (restants && restants.n) return;
+  const top = (await env.DB.prepare("SELECT * FROM joueurs WHERE saison=? AND paris>=? ORDER BY solde DESC LIMIT 10").bind(saison, MIN_PARIS_CLASSEMENT).all()).results || [];
+  await env.DB.prepare("INSERT INTO marches (id, saison, type, etat) VALUES (?,?,'fin','regle')").bind(k, saison).run();
+  if (!top.length) return;
+  await discord(env, "POST", "/channels/" + env.PARIS_CHANNEL_ID + "/messages", {
+    content: "🏆 <@" + top[0].id + "> remporte les paris de la ligue et gagne le **pass de saison** !",
+    allowed_mentions: { users: [top[0].id] },
+    embeds: [{ title: "Classement final des paris · ligue " + saison, color: JAUNE, description: top.map((j, i) => (i + 1) + ". <@" + j.id + "> · **" + j.solde.toLocaleString("fr-FR") + "** jetons").join("\n"), footer: { text: "Au moins " + MIN_PARIS_CLASSEMENT + " paris pour être classé · " + PIED } }],
+  });
+}
+
+// ---------- interactions Discord ----------
+async function verifie(req, env) {
+  const sig = req.headers.get("X-Signature-Ed25519"), ts = req.headers.get("X-Signature-Timestamp");
+  const body = await req.text();
+  if (!sig || !ts || !env.DISCORD_PUBLIC_KEY) return null;
+  const hex = (h) => new Uint8Array(h.match(/../g).map((x) => parseInt(x, 16)));
+  try {
+    const key = await crypto.subtle.importKey("raw", hex(env.DISCORD_PUBLIC_KEY), { name: "Ed25519" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify("Ed25519", key, hex(sig), new TextEncoder().encode(ts + body));
+    return ok ? JSON.parse(body) : null;
+  } catch (e) { return null; }
+}
+const rep = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } });
+const prive = (content, embeds) => rep({ type: 4, data: { content, embeds, flags: 64 } });
+
+export async function interactions(req, env) {
+  const it = await verifie(req, env);
+  if (!it) return new Response("signature invalide", { status: 401 });
+  if (it.type === 1) return rep({ type: 1 });   // PING de Discord
+  const u = (it.member && it.member.user) || it.user || {};
+  const nom = u.global_name || u.username || "?";
+  const id = (it.data && it.data.custom_id) || "";
+  const saison = await saisonCourante(env);
+
+  if (id === "solde") {
+    const j = await joueur(env, u.id, nom, saison);
+    const enc = (await env.DB.prepare("SELECT p.mise, p.cote, p.option, m.type, m.adversaire, m.options FROM paris p JOIN marches m ON m.id=p.marche WHERE p.joueur=? AND p.gain IS NULL").bind(u.id).all()).results || [];
+    const lab = (b) => b.type === "res" ? (b.option === "v" ? "Victoire" : "Défaite") + " contre " + b.adversaire : "Meilleur attaquant : " + ((JSON.parse(b.options).mvp.find((x) => x.tag === b.option) || {}).name || "?");
+    return prive("Tu as **" + j.solde.toLocaleString("fr-FR") + "** jetons." + (enc.length ? "\nEn cours :\n" + enc.map((b) => "• " + lab(b) + " · " + b.mise + " à " + fmt(b.cote)).join("\n") : ""));
+  }
+  if (id === "classement") {
+    const top = (await env.DB.prepare("SELECT * FROM joueurs WHERE saison=? ORDER BY solde DESC LIMIT 10").bind(saison).all()).results || [];
+    return prive(null, [{ title: "Classement des paris", color: JAUNE, description: top.map((j, i) => (i + 1) + ". " + j.nom + " · **" + j.solde.toLocaleString("fr-FR") + "**" + (j.paris < MIN_PARIS_CLASSEMENT ? " _(" + j.paris + "/" + MIN_PARIS_CLASSEMENT + " paris)_" : "")).join("\n") || "Personne n'a encore parié.", footer: { text: "Au moins " + MIN_PARIS_CLASSEMENT + " paris pour gagner la ligue" } }]);
+  }
+  // clic sur un pari (bouton ou menu) : on demande la mise
+  if (id.startsWith("p|") || id.startsWith("s|")) {
+    const [, marche, opt0] = id.split("|");
+    const opt = id.startsWith("s|") ? it.data.values[0] : opt0;
+    const m = await env.DB.prepare("SELECT * FROM marches WHERE id=?").bind(marche).first();
+    if (!m || m.etat !== "ouvert" || Date.now() / 1000 >= +m.fin_prep) return prive("Les paris de cette manche sont fermés.");
+    const j = await joueur(env, u.id, nom, m.saison);
+    if (j.solde < MISE_MIN) return prive("Il te reste " + j.solde + " jetons : pas assez pour parier (minimum " + MISE_MIN + ").");
+    const o = JSON.parse(m.options);
+    const lab = m.type === "res" ? (opt === "v" ? "Victoire de " + (CLANS.find((c) => c[0] === m.clan) || [, ""])[1] : "Défaite") : "Meilleur attaquant : " + ((o.mvp.find((x) => x.tag === opt) || {}).name || "?");
+    return rep({ type: 9, data: { custom_id: "m|" + marche + "|" + opt, title: lab.slice(0, 45), components: [{ type: 1, components: [{ type: 4, custom_id: "mise", label: "Ta mise (tu as " + j.solde + " jetons)", style: 1, min_length: 1, max_length: 7, placeholder: String(Math.min(100, j.solde)), required: true }] }] } });
+  }
+  // validation de la mise
+  if (id.startsWith("m|")) {
+    const [, marche, opt] = id.split("|");
+    const mise = parseInt(String(((it.data.components || [])[0] || {}).components?.[0]?.value || "").replace(/\D/g, ""), 10);
+    const m = await env.DB.prepare("SELECT * FROM marches WHERE id=?").bind(marche).first();
+    if (!m || m.etat !== "ouvert" || Date.now() / 1000 >= +m.fin_prep) return prive("Trop tard : les paris de cette manche sont fermés.");
+    if (!(mise >= MISE_MIN)) return prive("La mise minimum est de " + MISE_MIN + " jetons.");
+    await joueur(env, u.id, nom, m.saison);
+    const o = JSON.parse(m.options);
+    const c = m.type === "res" ? o.res[opt] : (o.mvp.find((x) => x.tag === opt) || {}).c;
+    if (!c) return prive("Pari introuvable.");
+    const r = await env.DB.prepare("UPDATE joueurs SET solde=solde-?, paris=paris+1 WHERE id=? AND solde>=?").bind(mise, u.id, mise).run();
+    if (!r.meta || !r.meta.changes) return prive("Tu n'as pas assez de jetons pour miser " + mise + ".");
+    await env.DB.prepare("INSERT INTO paris (joueur, marche, option, mise, cote, ts) VALUES (?,?,?,?,?,?)").bind(u.id, marche, opt, mise, c, new Date().toISOString()).run();
+    const j = await env.DB.prepare("SELECT solde FROM joueurs WHERE id=?").bind(u.id).first();
+    return prive("Pari enregistré : **" + mise + "** jetons à **" + fmt(c) + "**, gain possible **" + Math.round(mise * c).toLocaleString("fr-FR") + "**. Il te reste " + j.solde.toLocaleString("fr-FR") + " jetons.");
+  }
+  return prive("Action inconnue.");
+}
+
+// ---------- test (lien protégé par STATS_KEY) ----------
+// ?user=ID : le bot envoie en MP à cet utilisateur les paris d'une fausse manche, avec la vraie compo de Gravaen 1 ;
+// ?user=ID&fin=1 : règle la fausse manche (victoire 38★ à 33★) et met à jour le message ; ?reset=1 : efface tout le test.
+export async function test(env, url) {
+  if (!env.DB || !env.DISCORD_BOT_TOKEN) return "Bot ou base pas configurés.";
+  const user = String(url.searchParams.get("user") || "").replace(/\D/g, "");
+  if (url.searchParams.get("reset")) {
+    await env.DB.batch([env.DB.prepare("DELETE FROM paris WHERE marche LIKE 'test:%'"), env.DB.prepare("DELETE FROM marches WHERE saison='test'"), env.DB.prepare("DELETE FROM joueurs WHERE saison='test'")]);
+    return "Test effacé.";
+  }
+  if (!user) return "Ajoute &user=TON_IDENTIFIANT à l'adresse.";
+  const ch = await discord(env, "POST", "/users/@me/channels", { recipient_id: user });
+  if (!ch) return "Impossible d'ouvrir le MP (bot pas sur le serveur, ou MP fermés).";
+  const id = "test:" + user, info = { id, nomClan: "Gravaen 1", adversaire: "Les Vikings (test)", manche: 1, fin: Math.floor(Date.now() / 1000) + 3600 };
+  const m = await env.DB.prepare("SELECT * FROM marches WHERE id=?").bind(id + ":res").first();
+  if (url.searchParams.get("fin")) {
+    if (!m) return "Pas de manche de test en cours.";
+    const o = JSON.parse(m.options);
+    const best = o.mvp[0];
+    const w = { state: "warEnded", clan: { tag: "#T", stars: 38, destructionPercentage: 92, members: o.mvp.map((x) => ({ tag: x.tag, name: x.name, attacks: [{ stars: x.tag === best.tag ? 3 : 2, destructionPercentage: x.tag === best.tag ? 100 : 80 }] })) }, opponent: { tag: "#O", stars: 33, destructionPercentage: 85 } };
+    await regler(env, { ...info, fin: +m.fin_prep }, w, "#T", o, m.message_id, ch.id);
+    return "Manche de test réglée : regarde le message dans tes MP.";
+  }
+  if (m) return "Une manche de test est déjà ouverte dans tes MP. Ajoute &fin=1 pour la régler, ou &reset=1 pour tout effacer.";
+  let P = {};
+  try { P = (await (await fetch("https://gravaen.pages.dev/data/players.json")).json()).players || {}; } catch (e) {}
+  const nous = Object.keys(P).filter((t) => P[t].c === "main").map((t) => ({ tag: t, name: P[t].n, th: P[t].th || 15, hp: P[t].hp })).sort((a, b) => b.th - a.th).slice(0, 15);
+  if (nous.length < 5) return "Compo de Gravaen 1 introuvable.";
+  const eux = nous.map((x, i) => ({ tag: "#V" + i, name: "V" + i, th: Math.max(10, x.th - (i % 4 === 1 ? 1 : 0)), hp: null }));
+  const c = cotes(nous, eux), o = { res: c, mvp: c.mvp };
+  const msg = await discord(env, "POST", "/channels/" + ch.id + "/messages", message(info, o, false));
+  if (!msg) return "Envoi du MP impossible.";
+  const ins = "INSERT INTO marches (id, saison, clan, manche, war_tag, type, etat, options, adversaire, message_id, fin_prep) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
+  await env.DB.batch([
+    env.DB.prepare(ins).bind(id + ":res", "test", "#2C0CVRCPV", 1, "test", "res", "ouvert", JSON.stringify(o), info.adversaire, msg.id, String(info.fin)),
+    env.DB.prepare(ins).bind(id + ":mvp", "test", "#2C0CVRCPV", 1, "test", "mvp", "ouvert", JSON.stringify(o), info.adversaire, msg.id, String(info.fin)),
+  ]);
+  return "Message de test envoyé dans tes MP. Les boutons marchent une fois l'adresse des interactions réglée dans le portail Discord.";
+}
