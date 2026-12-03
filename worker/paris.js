@@ -69,7 +69,10 @@ export function cotes(nous, eux, fN = 1, fE = 1) {
     // niveau réel : sa moyenne d'étoiles en guerre et ligue (90 jours), d'autant plus prise en compte qu'il a beaucoup attaqué
     const pf = a.perf;
     if (pf && pf.n) x = (pf.n * pf.moy + 6 * x) / (pf.n + 6);
-    eN += x; eE += etoiles(d.th - a.th, d.hp);
+    let y = etoiles(d.th - a.th, d.hp);
+    const pe = d.perf;   // adversaire : ses vraies étoiles par attaque dans son journal de guerre
+    if (pe && pe.n) { const k = Math.min(pe.n, 6); y = (k * pe.moy + 6 * y) / (k + 6); }   // au plus moitié journal, moitié HDV
+    eN += x; eE += y;
     att.push({ tag: a.tag, name: a.name, th: a.th, s: x + 0.6 * ((a.hp == null ? 0.85 : a.hp) - 0.85) + (pf && pf.n ? 0.8 * (pf.tri - 0.5) * pf.n / (pf.n + 6) : 0) });
   }
   eN *= fN; eE *= fE;   // forme dans la ligue : un clan qui fait mieux (ou moins bien) que prévu aux manches précédentes
@@ -242,7 +245,7 @@ async function clanCron(env, tag, nomClan, D) {
     const info = { id: m.id.replace(/:res$/, ""), nomClan, adversaire: m.adversaire, manche: m.manche, fin: +m.fin_prep };
     // message encore ouvert écrit par une ancienne version : on le remet à jour une fois (ex. sans « Étoiles attendues »)
     // manche encore ouverte calculée par une ancienne version : nouvelles cotes pour les prochains paris (les paris déjà placés gardent la leur)
-    if (w.state === "preparation" && m.etat === "ouvert" && (o.v || 0) < 5 && g) {
+    if (w.state === "preparation" && m.etat === "ouvert" && (o.v || 0) < 6 && g) {
       const n = (await calculer(env, g, w, tag, nomClan, D)).o;
       n.wh = o.wh;
       if (await modifier(env, m.message_id, n, message(info, n, false))) {
@@ -266,14 +269,15 @@ async function clanCron(env, tag, nomClan, D) {
 
 // historique de guerre d'un clan (journal public, 20 dernières guerres) : étoiles par attaque
 async function journal(env, tag) {
-  const j = await coc(env, "/clans/" + encodeURIComponent(tag) + "/warlog?limit=20");
+  const j = await coc(env, "/clans/" + encodeURIComponent(tag) + "/warlog?limit=30");
   let st = 0, at = 0, v = 0, n = 0;
   for (const w of (j && j.items) || []) {
-    if (!w.clan || !w.clan.attacks) continue;
+    if (!["win", "lose", "tie"].includes(w.result) || !w.clan || !w.clan.attacks) continue;   // guerres classiques terminées
+    if (n >= 20) break;
     st += w.clan.stars || 0; at += w.clan.attacks; n++;
     if (w.result === "win") v++;
   }
-  return at ? { spa: st / at, n, v } : null;
+  return n ? { spa: st / at, n, v } : null;
 }
 async function donneesSite(D) {
   if (D.hp) return;
@@ -294,20 +298,22 @@ async function calculer(env, g, w, tag, nomClan, D) {
   const manq = ordre(us).filter((x) => D.hp[x.tag] == null);
   const hNous = manq.length ? await herosDe(env, manq) : {};
   const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: D.hp[x.tag] != null ? D.hp[x.tag] : hNous[x.tag], perf: D.perf[x.tag] }));
-  const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hEux[x.tag] }));
+  const [jN, jE] = await Promise.all([journal(env, tag), journal(env, them.tag)]);
+  const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hEux[x.tag], perf: jE ? { n: jE.n, moy: jE.spa } : null }));
   const G = await groupe(env, g, 6);
   const fN = forme(G, tag), fE = forme(G, them.tag);
-  // historique de guerre classique des deux clans : celui qui fait plus d'étoiles par attaque prend un léger avantage
-  const [jN, jE] = await Promise.all([journal(env, tag), journal(env, them.tag)]);
+  // taux de victoires des deux clans (lissé) : léger avantage à celui qui gagne le plus souvent
   let hN = 1, hE = 1;
   if (jN && jE) {
-    const poids = Math.min(jN.n, jE.n) / (Math.min(jN.n, jE.n) + 5), r = Math.pow(jE.spa / jN.spa, 0.5 * poids);
-    hE = Math.max(0.88, Math.min(1.12, r)); hN = Math.max(0.88, Math.min(1.12, 1 / r));
+    const pN = (jN.v + 2) / (jN.n + 4), pE = (jE.v + 2) / (jE.n + 4), r = Math.pow(pE / pN, 0.25);
+    hE = Math.max(0.9, Math.min(1.1, r)); hN = Math.max(0.9, Math.min(1.1, 1 / r));
   }
   const c = cotes(nous, eux, (fN ? fN.f : 1) * hN, (fE ? fE.f : 1) * hE);
   const lignes = [ligneForme(nomClan, fN), ligneForme(them.name, fE)].filter(Boolean);
-  if (jE && jE.n >= 5) lignes.push("**" + them.name + "** · " + jE.v + " victoires sur ses " + jE.n + " dernières guerres");
-  return { them, o: { res: c, mvp: c.mvp, v: 5, forme: lignes.join("\n") || undefined } };
+  if (jE && jE.n >= 5) lignes.push("**" + them.name + "** · " + jE.v + " victoire" + (jE.v > 1 ? "s" : "") + " sur ses " + jE.n + " dernières guerres");
+  // détail gardé en base pour pouvoir expliquer les cotes
+  const dbg = { thN: nous.map((x) => x.th), thE: eux.map((x) => x.th), jN, jE, fN: fN && fN.f, fE: fE && fE.f, hN, hE };
+  return { them, o: { res: c, mvp: c.mvp, v: 6, dbg, forme: lignes.join("\n") || undefined } };
 }
 
 async function ouvrir(env, g, saison, tag, nomClan, D) {
