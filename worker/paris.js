@@ -65,9 +65,12 @@ export function cotes(nous, eux, fN = 1, fE = 1) {
   const att = [];
   for (let i = 0; i < n; i++) {
     const a = nous[i], d = eux[i];
-    const x = etoiles(a.th - d.th, a.hp);
+    let x = etoiles(a.th - d.th, a.hp);
+    // niveau réel : sa moyenne d'étoiles en guerre et ligue (90 jours), d'autant plus prise en compte qu'il a beaucoup attaqué
+    const pf = a.perf;
+    if (pf && pf.n) x = (pf.n * pf.moy + 6 * x) / (pf.n + 6);
     eN += x; eE += etoiles(d.th - a.th, d.hp);
-    att.push({ tag: a.tag, name: a.name, th: a.th, s: x + 0.6 * ((a.hp == null ? 0.85 : a.hp) - 0.85) });
+    att.push({ tag: a.tag, name: a.name, th: a.th, s: x + 0.6 * ((a.hp == null ? 0.85 : a.hp) - 0.85) + (pf && pf.n ? 0.8 * (pf.tri - 0.5) * pf.n / (pf.n + 6) : 0) });
   }
   eN *= fN; eE *= fE;   // forme dans la ligue : un clan qui fait mieux (ou moins bien) que prévu aux manches précédentes
   // incertitude : le hasard des attaques, plus ~18 % d’erreur du calcul lui-même (niveau réel des joueurs, stratégie)
@@ -96,6 +99,7 @@ const ordre = (side) => (side.members || []).slice().sort((a, b) => a.mapPositio
 
 // ---------- Grigou : les paris sont postés par un webhook du bot (nom et image à part), les boutons restent reliés à l'appli ----------
 const NOM_PARIS = "Bookmaker Gobelin";
+const ORGA = "1390765288605089914";   // Clasheur : s'il est le seul parieur deux manches de suite, pas de bilan public
 async function hook(env) {
   const r = await env.DB.prepare("SELECT v FROM reglages WHERE k='webhook'").first();
   if (r) return JSON.parse(r.v);
@@ -181,7 +185,7 @@ function message(m, o, fermé) {
     description: fermé ? "**Paris fermés** : la bataille a commencé." : "Paris ouverts jusqu'au début de la bataille, **" + dateFr(m.fin) + "**.",
     fields: [
       { name: "Résultat de la manche", value: "Victoire de " + m.nomClan + " · **" + fmt(res.v) + "**\nDéfaite · **" + fmt(res.d) + "**", inline: true },
-      ...(o.forme ? [{ name: "📊 Forme dans la ligue", value: o.forme }] : []),
+      ...(o.forme ? [{ name: "📊 Forme", value: o.forme }] : []),
       { name: "Meilleur attaquant de " + m.nomClan, value: mvp.slice(0, 5).map((x) => x.name + " · **" + fmt(x.c) + "**").join("\n") + (mvp.length > 5 ? "\n… et les autres dans le menu" : "") },
     ],
     footer: { text: PIED },
@@ -219,14 +223,13 @@ const saisonCourante = async (env) => (await env.DB.prepare("SELECT saison FROM 
 // ---------- cron ----------
 export async function cron(env) {
   if (env.PARIS_ACTIF !== "1" || !env.DB || !env.DISCORD_BOT_TOKEN || !env.PARIS_CHANNEL_ID) return;   // interrupteur dans wrangler.toml
-  let hp = {};
-  try { const p = await (await fetch("https://gravaen.pages.dev/data/players.json")).json(); for (const t in p.players || {}) hp[t] = p.players[t].hp; } catch (e) {}
+  const D = { hp: null, perf: null };   // données du site (héros, historique d'attaques des membres), lues seulement si besoin
   for (const [tag, nomClan] of CLANS.filter((c) => ACTIFS.includes(c[0]))) {
-    try { await clanCron(env, tag, nomClan, hp); } catch (e) { console.log("paris " + nomClan + " : " + e.message); }
+    try { await clanCron(env, tag, nomClan, D); } catch (e) { console.log("paris " + nomClan + " : " + e.message); }
   }
 }
 
-async function clanCron(env, tag, nomClan, hp) {
+async function clanCron(env, tag, nomClan, D) {
   const g = await coc(env, "/clans/" + encodeURIComponent(tag) + "/currentwar/leaguegroup");
   const saison = g && g.season;
   // 1) marchés existants : fermer au début de la bataille, payer à la fin
@@ -238,10 +241,14 @@ async function clanCron(env, tag, nomClan, hp) {
     const o = JSON.parse(m.options);
     const info = { id: m.id.replace(/:res$/, ""), nomClan, adversaire: m.adversaire, manche: m.manche, fin: +m.fin_prep };
     // message encore ouvert écrit par une ancienne version : on le remet à jour une fois (ex. sans « Étoiles attendues »)
-    if (w.state === "preparation" && m.etat === "ouvert" && o.v !== 4) {
-      o.v = 4;
-      if (await modifier(env, m.message_id, o, message(info, o, false)))
-        await env.DB.prepare("UPDATE marches SET options=? WHERE id IN (?,?)").bind(JSON.stringify(o), info.id + ":res", info.id + ":mvp").run();
+    // manche encore ouverte calculée par une ancienne version : nouvelles cotes pour les prochains paris (les paris déjà placés gardent la leur)
+    if (w.state === "preparation" && m.etat === "ouvert" && (o.v || 0) < 5 && g) {
+      const n = (await calculer(env, g, w, tag, nomClan, D)).o;
+      n.wh = o.wh;
+      if (await modifier(env, m.message_id, n, message(info, n, false))) {
+        await env.DB.prepare("UPDATE marches SET options=? WHERE id IN (?,?)").bind(JSON.stringify(n), info.id + ":res", info.id + ":mvp").run();
+        Object.assign(o, n);
+      }
     }
     if (w.state === "inWar" && m.etat === "ouvert") {
       await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
@@ -251,13 +258,59 @@ async function clanCron(env, tag, nomClan, hp) {
       if (l) bilans.push([l, m.saison]);
     }
   }
-  try { await ouvrir(env, g, saison, tag, nomClan, hp); } catch (e) { console.log("ouverture " + nomClan + " : " + e.message); }
+  try { await ouvrir(env, g, saison, tag, nomClan, D); } catch (e) { console.log("ouverture " + nomClan + " : " + e.message); }
   for (const [l, sa] of bilans) await bilan(env, l, sa, tag);
   // 3) fin de la ligue : classement final, une seule fois
   if (g && saison && g.state === "ended") await finLigue(env, saison);
 }
 
-async function ouvrir(env, g, saison, tag, nomClan, hp) {
+// historique de guerre d'un clan (journal public, 20 dernières guerres) : étoiles par attaque
+async function journal(env, tag) {
+  const j = await coc(env, "/clans/" + encodeURIComponent(tag) + "/warlog?limit=20");
+  let st = 0, at = 0, v = 0, n = 0;
+  for (const w of (j && j.items) || []) {
+    if (!w.clan || !w.clan.attacks) continue;
+    st += w.clan.stars || 0; at += w.clan.attacks; n++;
+    if (w.result === "win") v++;
+  }
+  return at ? { spa: st / at, n, v } : null;
+}
+async function donneesSite(D) {
+  if (D.hp) return;
+  D.hp = {}; D.perf = {};
+  try { const p = await (await fetch("https://gravaen.pages.dev/data/players.json")).json(); for (const t in p.players || {}) D.hp[t] = p.players[t].hp; } catch (e) {}
+  try {
+    const f = await (await fetch("https://gravaen.pages.dev/data/fiches.json")).json(), dep = Date.now() / 1000 - 90 * 86400;
+    for (const t in f.players || {}) {
+      const A = (((f.players[t] || {}).hits || {}).atk || []).filter((x) => x[0] >= dep);
+      if (A.length) D.perf[t] = { n: A.length, moy: A.reduce((a, x) => a + x[2], 0) / A.length, tri: A.filter((x) => x[2] === 3).length / A.length };
+    }
+  } catch (e) {}
+}
+async function calculer(env, g, w, tag, nomClan, D) {
+  await donneesSite(D);
+  const us = w.clan.tag === tag ? w.clan : w.opponent, them = w.clan.tag === tag ? w.opponent : w.clan;
+  const hEux = await herosDe(env, ordre(them).slice(0, 15));   // héros de l'adversaire
+  const manq = ordre(us).filter((x) => D.hp[x.tag] == null);
+  const hNous = manq.length ? await herosDe(env, manq) : {};
+  const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: D.hp[x.tag] != null ? D.hp[x.tag] : hNous[x.tag], perf: D.perf[x.tag] }));
+  const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hEux[x.tag] }));
+  const G = await groupe(env, g, 6);
+  const fN = forme(G, tag), fE = forme(G, them.tag);
+  // historique de guerre classique des deux clans : celui qui fait plus d'étoiles par attaque prend un léger avantage
+  const [jN, jE] = await Promise.all([journal(env, tag), journal(env, them.tag)]);
+  let hN = 1, hE = 1;
+  if (jN && jE) {
+    const poids = Math.min(jN.n, jE.n) / (Math.min(jN.n, jE.n) + 5), r = Math.pow(jE.spa / jN.spa, 0.5 * poids);
+    hE = Math.max(0.88, Math.min(1.12, r)); hN = Math.max(0.88, Math.min(1.12, 1 / r));
+  }
+  const c = cotes(nous, eux, (fN ? fN.f : 1) * hN, (fE ? fE.f : 1) * hE);
+  const lignes = [ligneForme(nomClan, fN), ligneForme(them.name, fE)].filter(Boolean);
+  if (jE && jE.n >= 5) lignes.push("**" + them.name + "** · " + jE.v + " victoires sur ses " + jE.n + " dernières guerres");
+  return { them, o: { res: c, mvp: c.mvp, v: 5, forme: lignes.join("\n") || undefined } };
+}
+
+async function ouvrir(env, g, saison, tag, nomClan, D) {
   if (!g || !saison) return;
   // 2) nouvelle manche en préparation : on ouvre les paris
   const rounds = (g.rounds || []).map((r, i) => ({ i, tags: (r.warTags || []).filter((t) => t && t !== "#0") })).filter((r) => r.tags.length);
@@ -270,16 +323,7 @@ async function ouvrir(env, g, saison, tag, nomClan, hp) {
         const w = await coc(env, "/clanwarleagues/wars/" + encodeURIComponent(wt));
         if (!w || (w.clan.tag !== tag && w.opponent.tag !== tag)) continue;
         if (w.state !== "preparation") break;   // déjà commencée : trop tard pour parier
-        const us = w.clan.tag === tag ? w.clan : w.opponent, them = w.clan.tag === tag ? w.opponent : w.clan;
-        const hEux = await herosDe(env, ordre(them).slice(0, 15));   // héros de l'adversaire, lus à l'ouverture des paris
-        const manq = ordre(us).filter((x) => hp[x.tag] == null);
-        const hNous = manq.length ? await herosDe(env, manq) : {};
-        const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hp[x.tag] != null ? hp[x.tag] : hNous[x.tag] }));
-        const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hEux[x.tag] }));
-        const G = await groupe(env, g, 6);
-        const fN = forme(G, tag), fE = forme(G, them.tag);
-        const c = cotes(nous, eux, fN ? fN.f : 1, fE ? fE.f : 1);
-        const o = { res: c, mvp: c.mvp, v: 4, forme: [ligneForme(nomClan, fN), ligneForme(them.name, fE)].filter(Boolean).join("\n") || undefined };
+        const { them, o } = await calculer(env, g, w, tag, nomClan, D);
         const info = { id, nomClan, adversaire: them.name, manche: last.i + 1, fin: unix(w.startTime) };
         const msg = await poster(env, message(info, o, false));
         if (!msg) return;
@@ -333,20 +377,28 @@ async function regler(env, info, w, tag, o, messageId, salon) {
     const gain = ok === null ? b.mise : ok ? Math.round(b.mise * b.cote / (res ? 1 : best.length)) : 0;
     net[b.joueur] = (net[b.joueur] || 0) + gain - b.mise;
   }
-  const ids = Object.keys(net), top = ids.filter((k) => net[k] > 0).sort((a, b) => net[b] - net[a]).slice(0, 3);
+  const ids = Object.keys(net), top = ids.filter((k) => net[k] > 0).sort((a, b) => net[b] - net[a]).slice(0, ids.length >= 5 ? 3 : 1);   // peu de parieurs : seulement le plus gros gain
+  // l'organisateur seul deux manches de suite : pas de bilan public (la première fois, ça passe)
+  if (!salon) {
+    const seul = ids.length === 1 && ids[0] === ORGA;
+    const k = "seul:" + tag, avant = +(((await env.DB.prepare("SELECT v FROM reglages WHERE k=?").bind(k).first()) || {}).v || 0);
+    await env.DB.prepare("INSERT OR REPLACE INTO reglages (k, v) VALUES (?, ?)").bind(k, String(seul ? avant + 1 : 0)).run();
+    if (seul && avant >= 1) return null;
+  }
   const nomDe = async (id) => ((await env.DB.prepare("SELECT nom FROM joueurs WHERE id=?").bind(id).first()) || {}).nom || "?";
   const lignes = ["🎯 **Manche " + info.manche + " terminée** · " + (nul ? "Égalité parfaite" : (gagne ? "Victoire" : "Défaite") + " de " + info.nomClan) + ", " + us.stars + "★ à " + them.stars + "★"];
   const nG = ids.filter((k) => net[k] > 0).length;
   if (ids.length >= 5) lignes.push(ids.length + " parieurs, " + nG + " gagnant" + (nG > 1 ? "s" : ""));
   if (top.length) lignes.push((top.length > 1 ? "Meilleurs gains : " : "Meilleur gain : ") + (await Promise.all(top.map(async (k) => (await nomDe(k)) + " +" + net[k].toLocaleString("fr-FR")))).join(" · "));
   else lignes.push("Personne n'a vu juste cette fois !");
+  lignes.n = ids.length;
   return lignes;
 }
 
 // bilan posté après l'ouverture de la manche suivante, pour finir sur le prochain rendez-vous
 async function bilan(env, lignes, saison, tag, salon) {
   const lead = await env.DB.prepare("SELECT nom, solde FROM joueurs WHERE saison=? AND paris>0 ORDER BY solde DESC LIMIT 1").bind(saison).first();
-  if (lead) lignes.push("🏆 En tête : " + lead.nom + " · " + lead.solde.toLocaleString("fr-FR") + " jetons");
+  if (lead && lignes.n >= 5) lignes.push("🏆 En tête : " + lead.nom + " · " + lead.solde.toLocaleString("fr-FR") + " jetons");
   const next = await env.DB.prepare("SELECT manche, fin_prep FROM marches WHERE saison=? AND clan=? AND type='res' AND etat='ouvert' ORDER BY manche DESC LIMIT 1").bind(saison, tag).first();
   if (next) lignes.push("🎲 Paris de la manche " + next.manche + " ouverts jusqu'à " + dateFr(+next.fin_prep));
   await poster(env, { content: lignes.join("\n"), allowed_mentions: { parse: [] } }, salon);
