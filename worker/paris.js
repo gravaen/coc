@@ -20,7 +20,7 @@ const JAUNE = 0xf8c801;
 // ---------- cotes ----------
 // étoiles attendues d'une attaque selon l'écart d'HDV (attaquant − défenseur) et la progression de ses héros (0 à 1)
 export function etoiles(ecart, hp) {
-  const base = ecart >= 2 ? 2.9 : ecart === 1 ? 2.7 : ecart === 0 ? 2.2 : ecart === -1 ? 1.3 : 0.6;
+  const base = ecart >= 2 ? 2.9 : ecart === 1 ? 2.7 : ecart === 0 ? 2.2 : ecart === -1 ? 1.5 : ecart === -2 ? 0.9 : 0.5;
   return Math.max(0, Math.min(3, base + ((hp == null ? 0.85 : hp) - 0.85) * 2));   // héros au max : +0,3 étoile ; très en retard : jusqu'à −1
 }
 // progression des héros d'un joueur par rapport au maximum de son HDV (même table que la fiche diagnostic)
@@ -59,7 +59,7 @@ export function dateFr(t) {
 export const fmt = (c) => c.toFixed(2).replace(".", ",");
 
 // nous et eux : listes triées par position sur la carte, [{tag, name, th, hp}]
-export function cotes(nous, eux) {
+export function cotes(nous, eux, fN = 1, fE = 1) {
   const n = Math.min(nous.length, eux.length);
   let eN = 0, eE = 0;
   const att = [];
@@ -69,10 +69,12 @@ export function cotes(nous, eux) {
     eN += x; eE += etoiles(d.th - a.th, d.hp);
     att.push({ tag: a.tag, name: a.name, th: a.th, s: x + 0.6 * ((a.hp == null ? 0.85 : a.hp) - 0.85) });
   }
-  const sigma = Math.sqrt(2 * n * 0.8) || 1;
+  eN *= fN; eE *= fE;   // forme dans la ligue : un clan qui fait mieux (ou moins bien) que prévu aux manches précédentes
+  // incertitude : le hasard des attaques, plus ~18 % d’erreur du calcul lui-même (niveau réel des joueurs, stratégie)
+  const sigma = Math.sqrt(2 * n * 0.8 + 2 * Math.pow(0.18 * (eN + eE) / 2, 2)) || 1;
   const pV = Math.min(0.97, Math.max(0.03, phi((eN - eE) / sigma)));
   // meilleur attaquant : plus il fait d'étoiles attendues, plus il a de chances (les égalités à 3 étoiles se jouent au %)
-  const w = att.map((x) => Math.exp(x.s / 0.25)), W = w.reduce((s, x) => s + x, 0);
+  const w = att.map((x) => Math.exp(x.s / 0.45)), W = w.reduce((s, x) => s + x, 0);
   const mvp = att.map((x, i) => ({ tag: x.tag, name: x.name, th: x.th, p: w[i] / W, c: cote(w[i] / W, MARGE_MVP, 30) }))
     .sort((a, b) => b.p - a.p).slice(0, 25);
   return { attendu: [Math.round(eN), Math.round(eE)], pV, v: cote(pV, MARGE_RES, 15), d: cote(1 - pV, MARGE_RES, 15), mvp };
@@ -123,6 +125,54 @@ async function modifier(env, messageId, o, body, salon) {
   return discord(env, "PATCH", "/channels/" + (salon || env.PARIS_CHANNEL_ID) + "/messages/" + messageId, body);
 }
 
+
+// ---------- forme dans la ligue : guerres terminées du groupe (8 clans), gardées en base une fois finies ----------
+function attenduSide(a, b) {   // étoiles attendues du camp a contre b, en miroir, d'après les HDV
+  const A = ordre(a), B = ordre(b), n = Math.min(A.length, B.length);
+  let e = 0; for (let i = 0; i < n; i++) e += etoiles(A[i].townhallLevel - B[i].townhallLevel, null);
+  return e;
+}
+async function groupe(env, g, budget) {
+  const S = {};
+  for (const r of (await env.DB.prepare("SELECT k, v FROM reglages WHERE k LIKE 'g:%'").all()).results || []) S[r.k.slice(2)] = JSON.parse(r.v);
+  const out = [];
+  const reels = (g.rounds || []).map((r, i) => i).filter((i) => (g.rounds[i].warTags || []).some((t) => t && t !== "#0"));
+  const finies = reels.slice(0, Math.max(0, reels.length - 2));   // les 2 dernières manches (bataille, préparation) ne sont pas finies
+  for (const i of finies) for (const wt of g.rounds[i].warTags || []) {
+    if (!wt || wt === "#0") continue;
+    if (S[wt]) { out.push(S[wt]); continue; }
+    if (budget <= 0) continue;
+    budget--;
+    const w = await coc(env, "/clanwarleagues/wars/" + encodeURIComponent(wt));
+    if (!w || w.state !== "warEnded") continue;
+    const side = (x, y) => ({ tag: x.tag, name: x.name, stars: x.stars, pct: x.destructionPercentage, exp: Math.round(attenduSide(x, y) * 10) / 10 });
+    const v = { r: i + 1, a: side(w.clan, w.opponent), b: side(w.opponent, w.clan) };
+    await env.DB.prepare("INSERT OR REPLACE INTO reglages (k, v) VALUES (?, ?)").bind("g:" + wt, JSON.stringify(v)).run();
+    out.push(v);
+  }
+  return out;
+}
+// classement du groupe (étoiles + 10 par victoire, puis destruction), résultats et facteur de forme d'un clan
+function forme(guerres, tag) {
+  const T = {};
+  for (const w of guerres) for (const [x, y] of [[w.a, w.b], [w.b, w.a]]) {
+    const t = T[x.tag] || (T[x.tag] = { pts: 0, pct: 0, obs: 0, exp: 0, res: [] });
+    const v = x.stars > y.stars || (x.stars === y.stars && x.pct > y.pct);
+    t.pts += x.stars + (v ? 10 : 0); t.pct += x.pct; t.obs += x.stars; t.exp += x.exp;
+    t.res.push({ r: w.r, v, s: x.stars, c: y.stars });
+  }
+  const rang = Object.keys(T).sort((a, b) => T[b].pts - T[a].pts || T[b].pct - T[a].pct).indexOf(tag) + 1;
+  const t = T[tag];
+  if (!t) return null;
+  t.res.sort((a, b) => a.r - b.r);
+  return { rang, res: t.res, f: Math.max(0.75, Math.min(1.25, (t.obs + 20) / (t.exp + 20))) };   // 20 étoiles « neutres » pour ne pas sur-réagir à une seule guerre
+}
+function ligneForme(nom, fo) {
+  if (!fo) return null;
+  const d = fo.res[fo.res.length - 1];
+  return "**" + nom + "** · " + fo.rang + (fo.rang === 1 ? "er" : "e") + " du groupe · manche " + d.r + " : " + (d.v ? "victoire " : "défaite ") + d.s + "★ à " + d.c + "★";
+}
+
 // ---------- messages ----------
 function message(m, o, fermé) {
   const res = o.res, mvp = o.mvp;
@@ -131,6 +181,7 @@ function message(m, o, fermé) {
     description: fermé ? "**Paris fermés** : la bataille a commencé." : "Paris ouverts jusqu'au début de la bataille, **" + dateFr(m.fin) + "**.",
     fields: [
       { name: "Résultat de la manche", value: "Victoire de " + m.nomClan + " · **" + fmt(res.v) + "**\nDéfaite · **" + fmt(res.d) + "**", inline: true },
+      ...(o.forme ? [{ name: "📊 Forme dans la ligue", value: o.forme }] : []),
       { name: "Meilleur attaquant de " + m.nomClan, value: mvp.slice(0, 5).map((x) => x.name + " · **" + fmt(x.c) + "**").join("\n") + (mvp.length > 5 ? "\n… et les autres dans le menu" : "") },
     ],
     footer: { text: PIED },
@@ -225,8 +276,10 @@ async function ouvrir(env, g, saison, tag, nomClan, hp) {
         const hNous = manq.length ? await herosDe(env, manq) : {};
         const nous = ordre(us).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hp[x.tag] != null ? hp[x.tag] : hNous[x.tag] }));
         const eux = ordre(them).map((x) => ({ tag: x.tag, name: x.name, th: x.townhallLevel, hp: hEux[x.tag] }));
-        const c = cotes(nous, eux);
-        const o = { res: c, mvp: c.mvp, v: 4 };
+        const G = await groupe(env, g, 6);
+        const fN = forme(G, tag), fE = forme(G, them.tag);
+        const c = cotes(nous, eux, fN ? fN.f : 1, fE ? fE.f : 1);
+        const o = { res: c, mvp: c.mvp, v: 4, forme: [ligneForme(nomClan, fN), ligneForme(them.name, fE)].filter(Boolean).join("\n") || undefined };
         const info = { id, nomClan, adversaire: them.name, manche: last.i + 1, fin: unix(w.startTime) };
         const msg = await poster(env, message(info, o, false));
         if (!msg) return;

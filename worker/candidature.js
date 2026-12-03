@@ -297,8 +297,8 @@ const GUERRE = {
   ],
 };
 async function dmFiche(a, env, user, access) {
-  const link = "https://gravaen.pages.dev/joueur.html?t=" + a.tag.slice(1);
-  const text = "Salut " + (user.global_name || user.username) + " ! Découvre ta fiche diagnostic complète : " + link;
+  // pas de lien vers le site pour l'instant : un simple bonjour, puis « Avant ta première guerre »
+  const text = "Salut " + (user.global_name || user.username) + " ! Bienvenue chez Gravaen 👋";
   const bot = env.DISCORD_BOT_TOKEN;
   if (bot) {
     const H = { Authorization: "Bot " + bot, "Content-Type": "application/json" };
@@ -314,12 +314,6 @@ async function dmFiche(a, env, user, access) {
           return true;
         }
       }
-    } catch (e) {}
-  }
-  if (env.DISCORD_FICHES_WEBHOOK) {
-    try {
-      await fetch(env.DISCORD_FICHES_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: "<@" + user.id + "> découvre ta fiche diagnostic complète : " + link, allowed_mentions: { users: [user.id] } }) });
     } catch (e) {}
   }
   return false;
