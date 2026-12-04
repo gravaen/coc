@@ -257,10 +257,20 @@ async function clanCron(env, tag, nomClan, D) {
       if (Date.now() / 1000 >= +m.fin_prep) {   // clôture : en principe le début de la bataille, sauf prolongation décidée par le staff
         await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
         await modifier(env, m.message_id, o, message(info, o, true));
-      } else if (o.finAff !== +m.fin_prep) {   // prolongation : le message affiche la nouvelle heure de clôture
-        o.finAff = +m.fin_prep;
-        await modifier(env, m.message_id, o, message(info, o, false));
-        await env.DB.prepare("UPDATE marches SET options=? WHERE id IN (?,?)").bind(JSON.stringify(o), info.id + ":res", info.id + ":mvp").run();
+      } else if (o.finAff !== +m.fin_prep) {
+        // prolongation : on attend 10 min après les résultats de la manche d'avant, puis on reposte le message des paris
+        // (nouveau message, bien visible) ; l'ancien renvoie vers le nouveau
+        const r = await env.DB.prepare("SELECT v FROM reglages WHERE k=?").bind("regle:" + tag).first();
+        const t = r ? +r.v : 0;
+        if (t && Date.now() / 1000 >= t + 540) {
+          const neuf = await poster(env, message(info, o, false));
+          if (neuf) {
+            const ancien = { embeds: [{ color: JAUNE, description: "⚔️ Manche " + info.manche + " · les paris continuent dans le message plus bas 👇" }], components: [] };
+            await modifier(env, m.message_id, o, ancien);
+            o.finAff = +m.fin_prep; o.wh = neuf.wh;
+            await env.DB.prepare("UPDATE marches SET options=?, message_id=? WHERE id IN (?,?)").bind(JSON.stringify(o), neuf.id, info.id + ":res", info.id + ":mvp").run();
+          }
+        }
       }
     } else if (w.state === "warEnded") {
       const l = await regler(env, info, w, tag, o, m.message_id);
@@ -329,7 +339,8 @@ async function ouvrir(env, g, saison, tag, nomClan, D) {
   const last = rounds[rounds.length - 1];
   if (last) {
     const id = saison + ":" + tag + ":" + (last.i + 1);
-    const deja = await env.DB.prepare("SELECT id FROM marches WHERE id=?").bind(id + ":res").first();
+    const deja = (await env.DB.prepare("SELECT id FROM marches WHERE id=?").bind(id + ":res").first())
+      || (await env.DB.prepare("SELECT id FROM marches WHERE clan=? AND type='res' AND etat='ouvert'").bind(tag).first());   // une seule manche ouverte à la fois
     if (!deja) {
       for (const wt of last.tags) {
         const w = await coc(env, "/clanwarleagues/wars/" + encodeURIComponent(wt));
@@ -352,6 +363,7 @@ async function ouvrir(env, g, saison, tag, nomClan, D) {
 }
 
 async function regler(env, info, w, tag, o, messageId, salon) {
+  if (!salon) await env.DB.prepare("INSERT OR REPLACE INTO reglages (k, v) VALUES (?, ?)").bind("regle:" + tag, String(Math.floor(Date.now() / 1000))).run();
   const us = w.clan.tag === tag ? w.clan : w.opponent, them = w.clan.tag === tag ? w.opponent : w.clan;
   const gagne = us.stars > them.stars || (us.stars === them.stars && us.destructionPercentage > them.destructionPercentage);
   const nul = us.stars === them.stars && us.destructionPercentage === them.destructionPercentage;
