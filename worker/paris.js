@@ -185,7 +185,7 @@ function message(m, o, fermé) {
   const res = o.res, mvp = o.mvp;
   const e = {
     title: "⚔️ Manche " + m.manche + " · " + m.nomClan + " contre " + m.adversaire, color: JAUNE,
-    description: fermé ? "**Paris fermés** : la bataille a commencé." : "Paris ouverts jusqu'au début de la bataille, **" + dateFr(m.fin) + "**.",
+    description: fermé ? "**Paris fermés** : la bataille a commencé." : (m.finProlongee ? "Paris prolongés jusqu'à **" + dateFr(m.fin) + "**." : "Paris ouverts jusqu'au début de la bataille, **" + dateFr(m.fin) + "**."),
     fields: [
       { name: "Résultat de la manche", value: "Victoire de " + m.nomClan + " · **" + fmt(res.v) + "**\nDéfaite · **" + fmt(res.d) + "**", inline: true },
       ...(o.forme ? [{ name: "📊 Forme", value: o.forme }] : []),
@@ -242,7 +242,7 @@ async function clanCron(env, tag, nomClan, D) {
     const w = await coc(env, "/clanwarleagues/wars/" + encodeURIComponent(m.war_tag));
     if (!w) continue;
     const o = JSON.parse(m.options);
-    const info = { id: m.id.replace(/:res$/, ""), nomClan, adversaire: m.adversaire, manche: m.manche, fin: +m.fin_prep };
+    const info = { id: m.id.replace(/:res$/, ""), nomClan, adversaire: m.adversaire, manche: m.manche, fin: +m.fin_prep, finProlongee: w.state === "inWar" };
     // message encore ouvert écrit par une ancienne version : on le remet à jour une fois (ex. sans « Étoiles attendues »)
     // manche encore ouverte calculée par une ancienne version : nouvelles cotes pour les prochains paris (les paris déjà placés gardent la leur)
     if (w.state === "preparation" && m.etat === "ouvert" && (o.v || 0) < 6 && g) {
@@ -254,8 +254,14 @@ async function clanCron(env, tag, nomClan, D) {
       }
     }
     if (w.state === "inWar" && m.etat === "ouvert") {
-      await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
-      await modifier(env, m.message_id, o, message(info, o, true));
+      if (Date.now() / 1000 >= +m.fin_prep) {   // clôture : en principe le début de la bataille, sauf prolongation décidée par le staff
+        await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
+        await modifier(env, m.message_id, o, message(info, o, true));
+      } else if (o.finAff !== +m.fin_prep) {   // prolongation : le message affiche la nouvelle heure de clôture
+        o.finAff = +m.fin_prep;
+        await modifier(env, m.message_id, o, message(info, o, false));
+        await env.DB.prepare("UPDATE marches SET options=? WHERE id IN (?,?)").bind(JSON.stringify(o), info.id + ":res", info.id + ":mvp").run();
+      }
     } else if (w.state === "warEnded") {
       const l = await regler(env, info, w, tag, o, m.message_id);
       if (l) bilans.push([l, m.saison]);
