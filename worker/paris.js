@@ -185,7 +185,7 @@ function message(m, o, fermé) {
   const res = o.res, mvp = o.mvp;
   const e = {
     title: "⚔️ Manche " + m.manche + " · " + m.nomClan + " contre " + m.adversaire, color: JAUNE,
-    description: fermé ? "**Paris fermés** : la bataille a commencé." : (m.finProlongee ? "Paris prolongés jusqu'à **" + dateFr(m.fin) + "**." : "Paris ouverts jusqu'au début de la bataille, **" + dateFr(m.fin) + "**."),
+    description: fermé ? "**Paris fermés** : la bataille a commencé." : (m.finProlongee ? "Paris ouverts jusqu'à **" + dateFr(m.fin) + "**." : "Paris ouverts jusqu'au début de la bataille, **" + dateFr(m.fin) + "**."),
     fields: [
       { name: "Résultat de la manche", value: "Victoire de " + m.nomClan + " · **" + fmt(res.v) + "**\nDéfaite · **" + fmt(res.d) + "**", inline: true },
       ...(o.forme ? [{ name: "📊 Forme", value: o.forme }] : []),
@@ -257,6 +257,10 @@ async function clanCron(env, tag, nomClan, D) {
       if (Date.now() / 1000 >= +m.fin_prep) {   // clôture : en principe le début de la bataille, sauf prolongation décidée par le staff
         await env.DB.prepare("UPDATE marches SET etat='ferme' WHERE id IN (?,?)").bind(info.id + ":res", info.id + ":mvp").run();
         await modifier(env, m.message_id, o, message(info, o, true));
+      } else if (o.finAff === +m.fin_prep && o.txt !== 2) {   // message reposté : nouvelle formulation, modifiée sur place
+        o.txt = 2;
+        if (await modifier(env, m.message_id, o, message(info, o, false)))
+          await env.DB.prepare("UPDATE marches SET options=? WHERE id IN (?,?)").bind(JSON.stringify(o), info.id + ":res", info.id + ":mvp").run();
       } else if (o.finAff !== +m.fin_prep) {
         // prolongation : on attend 10 min après les résultats de la manche d'avant, puis on reposte le message des paris
         // (nouveau message, bien visible) ; l'ancien renvoie vers le nouveau
@@ -267,7 +271,7 @@ async function clanCron(env, tag, nomClan, D) {
           if (neuf) {
             const ancien = { embeds: [{ color: JAUNE, description: "⚔️ Manche " + info.manche + " · les paris continuent dans le message plus bas 👇" }], components: [] };
             await modifier(env, m.message_id, o, ancien);
-            o.finAff = +m.fin_prep; o.wh = neuf.wh;
+            o.finAff = +m.fin_prep; o.wh = neuf.wh; o.txt = 2;
             await env.DB.prepare("UPDATE marches SET options=?, message_id=? WHERE id IN (?,?)").bind(JSON.stringify(o), neuf.id, info.id + ":res", info.id + ":mvp").run();
           }
         }
@@ -463,6 +467,7 @@ export async function interactions(req, env) {
   const it = await verifie(req, env);
   if (!it) return new Response("signature invalide", { status: 401 });
   if (it.type === 1) return rep({ type: 1 });   // PING de Discord
+  if (env.PARIS_ACTIF !== "1") return prive("Les paris de la ligue sont terminés. Merci d'avoir joué ! 🎲");   // paris arrêtés
   const u = (it.member && it.member.user) || it.user || {};
   const nom = u.global_name || u.username || "?";
   const id = (it.data && it.data.custom_id) || "";
