@@ -1479,13 +1479,14 @@ section.s#staff>.wrap{min-width:0}
 /* une couleur par badge pour les distinguer */
 .bdg.b-champ{background:#F8C801}.bdg.b-cwl{background:#8DBCEB}.bdg.b-gdc{background:#EE9481}.bdg.b-cap{background:#7FCDB9}.bdg.b-rk{background:#C1AAEE}.bdg.b-act{background:#A9D37C}.bdg.b-don{background:#F0A9C9}
 .wv-star{width:.95em;height:.95em;margin:0 .15em 0 .2em;vertical-align:-.1em;fill:var(--yellow);stroke:var(--yellow);stroke-width:1.5;stroke-linejoin:round}
-/* staff : grade sous le nom, badges en liste verticale avec leur nom */
+/* staff : grade sous le nom puis description (plus de badges sur les cartes : ils restent sur la fiche profil) */
 .st-grade{margin:0 0 12px;font-size:14px;color:var(--soft)}
-.st-bl{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.st-bl{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .st-bl li{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600;color:var(--ink)}
-.st-bl .bdg{flex:none;width:24px;height:24px}
+.st-bl .bdg{flex:none;width:28px;height:28px}.st-bl .bdg svg{width:17px;height:17px}
 .st-name{margin-bottom:2px}
 .st-card .st-txt{margin-bottom:18px}
+.st-card .st-desc{margin:-4px 0 14px}
 /* « meilleur joueur de la saison » dans la pyramide : surligné, ouvre la bulle (volet du bas sur téléphone) */
 .pl .glink{font-weight:600;background:none!important;padding:0;text-decoration:underline;text-decoration-color:var(--yellow);text-decoration-thickness:2px;text-underline-offset:4px}
 .pl .glink:hover,.pl .glink[aria-expanded="true"]{text-decoration-thickness:3px}
@@ -1677,7 +1678,7 @@ html body #vision .hero-txt p.hero-id,html body #vision .hero-txt p.hero-id b,ht
 <section class="s staff" id="staff" aria-labelledby="staff-title">
  <div class="wrap">
   <div class="head"><h2 class="eyeb"><i>—</i>Notre organisation</h2></div>
-  <div class="sub-head"><h3 class="sub-t" id="staff-title">Le staff</h3><p class="sub-desc">Les piliers du clan&nbsp;: ils le gèrent, montrent l’exemple et maîtrisent la stratégie en profondeur.</p></div>
+  <div class="sub-head"><h3 class="sub-t" id="staff-title">Le staff</h3><p class="sub-desc">Les piliers du clan&nbsp;: ils le gèrent, montrent l’exemple et maîtrisent la stratégie, tout en apportant chacun sa force au groupe.</p></div>
   <div class="st-row" data-staff role="list"><p class="st-empty">Chargement…</p></div>
  </div>
 </section>
@@ -2224,7 +2225,21 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
   var all=Object.keys(d.players||{}).map(function(t){var x=d.players[t];if(x)x._t=t;return x}).filter(function(p){return p&&(p.role==='leader'||p.role==='coLeader')});
   /* une seule carte par personne : les comptes secondaires (« Fred 2 », « Losscho 3.0 », « panaone mini »…) sont regroupés avec le compte principal */
   var who=function(n){var w=String(n||'').toLowerCase().replace(/[^a-z0-9à-ÿ\s.]/g,' ').trim().split(/\s+/);while(w.length>1&&/^(\d+(\.\d+)?|mini|max|alt|bis)$/.test(w[w.length-1]))w.pop();return w.join(' ').replace(/\d+$/,'')||String(n)};
-  var ALT={'#LQ882L02C':1,'#R2G2R2UQP':1};  /* comptes secondaires de membres du staff (Liam = Losscho, Ezio) : pas de carte à eux */
+  var ALT={'#LQ882L02C':1,'#R2G2R2UQP':1,'#QRU9Q98VU':1,'#QJPVGRL9G':1};  /* comptes secondaires de membres du staff (Liam = Losscho, Ezio, « Cheater » = CheaTerMerCore) : pas de carte à eux */
+  /* description de chaque membre du staff, écrite par le staff (clé : nom du compte principal, sans chiffres ni « max ») */
+  var DESC={'luka':'La pierre angulaire du clan, d’une rigueur sans faille.',
+   'clasheur':'L’âme logistique de Gravaen.',
+   'losscho':'Chasseur de trophées qui agit tout en finesse.',
+   'panaone':'Un compte accompli, d’une régularité remarquable.',
+   'jack':'Pilier de la Ligue de clans, d’un sang-froid à toute épreuve.',
+   'kass':'Technicien redoutable qui casse les lignes comme aux échecs.',
+   'juliana':'La simplicité et l’efficacité.',
+   'drekah':'Farmeur effréné au vaste arsenal de compositions.',
+   'rajlexo':'Le spécialiste des bilans de guerre.',
+   'fred':'Un chef de guerre plus que fidèle.',
+   'cheatermercore':'Un ancien du clan, qui a traversé toutes les péripéties.',
+   'darkfox':'Un chef d’expérience au grand cœur.',
+   'cordies':'Un chef errant qui retrouvera bientôt sa fièvre de gagne.'};
   all=all.filter(function(p){return !ALT[p._t]&&!/(^|[^a-z])(liam|ezio)([^a-z]|$)/i.test(String(p.n||''))});
   var by={};all.forEach(function(p){var k=who(p.n),o=by[k];if(!o||(p.th||0)>(o.th||0)||((p.th||0)===(o.th||0)&&(p.score||0)>(o.score||0)))by[k]=p;if(p.role==='leader')by[k]._chef=1;if(o&&o._chef)by[k]._chef=1});
   var st=Object.values(by).sort(function(a,b){var A=a.role==='leader'||a._chef,B2=b.role==='leader'||b._chef;return (A?0:1)-(B2?0:1)||(b.score||0)-(a.score||0)});
@@ -2268,7 +2283,7 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
    else if(k0){TRAIT[k0]=(TRAIT[k0]||0)+1;txt=pick(H[k0])}
    else txt=pick(H.org);
    var href='joueur.html?t='+encodeURIComponent(String(p._t||'').replace('#',''));
-   return '<article class="st-card'+(chef?' chef':'')+'" role="listitem"><h3 class="st-name">'+esc(p.n)+'</h3>'+'<p class="st-grade">'+(chef?'Chef':'Chef adjoint')+'</p>'+(function(){var b=badges(p);return b.length?'<ul class="st-bl">'+b.map(function(k){return '<li><span class="bdg b-'+k+'" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+B[k][1]+'"/></svg></span>'+B[k][0]+'</li>'}).join('')+'</ul>':''})()+'<a class="st-foot" href="'+href+'"><span>Profil</span><span class="st-ar" aria-hidden="true">→</span></a></article>'}).join('');
+   return '<article class="st-card'+(chef?' chef':'')+'" role="listitem"><h3 class="st-name">'+esc(p.n)+'</h3>'+'<p class="st-grade">'+(chef?'Chef':'Chef adjoint')+'</p>'+(DESC[who(p.n)]?'<p class="st-txt st-desc">'+esc(DESC[who(p.n)])+'</p>':'')+'<a class="st-foot" href="'+href+'"><span>Profil</span><span class="st-ar" aria-hidden="true">→</span></a></article>'}).join('');
   box.tabIndex=0;box.setAttribute('aria-label','Membres du staff, faire défiler pour tout voir');
  }).catch(function(){box.closest('section').hidden=true});
 })();
