@@ -2236,10 +2236,10 @@ document.querySelectorAll('[data-open-mj]').forEach(function(a){a.addEventListen
    'juliana':'La simplicité et l’efficacité.',
    'drekah':'Farmeur effréné au vaste arsenal de compositions.',
    'rajlexo':'Le spécialiste des bilans de guerre.',
-   'fred':'Un chef de guerre plus que fidèle.',
+   'fred':'Un stratège de guerre plus que fidèle.',
    'cheatermercore':'Un ancien du clan, qui a traversé toutes les péripéties.',
-   'darkfox':'Un chef d’expérience au grand cœur.',
-   'cordies':'Un chef errant qui retrouvera bientôt sa fièvre de gagne.'};
+   'darkfox':'Un vétéran au grand cœur.',
+   'cordies':'Un guerrier errant qui retrouvera bientôt sa fièvre de gagne.'};
   all=all.filter(function(p){return !ALT[p._t]&&!/(^|[^a-z])(liam|ezio)([^a-z]|$)/i.test(String(p.n||''))});
   var by={};all.forEach(function(p){var k=who(p.n),o=by[k];if(!o||(p.th||0)>(o.th||0)||((p.th||0)===(o.th||0)&&(p.score||0)>(o.score||0)))by[k]=p;if(p.role==='leader')by[k]._chef=1;if(o&&o._chef)by[k]._chef=1});
   var st=Object.values(by).sort(function(a,b){var A=a.role==='leader'||a._chef,B2=b.role==='leader'||b._chef;return (A?0:1)-(B2?0:1)||(b.score||0)-(a.score||0)});
